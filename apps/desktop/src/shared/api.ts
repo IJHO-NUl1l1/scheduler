@@ -87,6 +87,8 @@ export interface Ops {
   setKind: [ref: string, kind: 'task' | 'event' | 'allday'];
   complete: [ref: string, done: boolean];
   move: [ref: string, toDate: string | null];
+  /** 같은 날 안 순서 바꾸기: target 앞/뒤로 (하위까지 블록째) */
+  reorder: [ref: string, targetRef: string, position: 'before' | 'after'];
   remove: [ref: string];
   headline: [date: string, text: string | null];
 }

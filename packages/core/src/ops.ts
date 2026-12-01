@@ -261,6 +261,35 @@ async function completeLine(vault: Vault, ref: string, today: string, done: bool
   });
 }
 
+/**
+ * 같은 파일 안에서 순서 바꾸기: ref 항목을 하위 항목까지 블록째 target 바로 앞(before) 또는 뒤(after)로 옮긴다.
+ * 둘은 같은 부모 아래 형제여야 한다 (들여쓰기가 같아서 줄만 옮기면 된다). 완료 여부·내용은 그대로.
+ */
+export async function reorderTask(vault: Vault, ref: string, targetRef: string, position: 'before' | 'after'): Promise<Item> {
+  // 줄 번호 ref는 옮기면 바뀌므로 먼저 ID를 확정한다
+  const a = await mutateLine(vault, ref, (p) => p);
+  const b = await mutateLine(vault, targetRef, (p) => p);
+  const id = a.id ?? fail('ID 없음');
+  const tid = b.id ?? fail('ID 없음');
+  if (id === tid) return a;
+  if (a.file !== b.file) fail('같은 파일 안에서만 순서를 바꿀 수 있음');
+  await vault.modify(a.file, (doc) => {
+    const it = findById(doc, id);
+    const tg = findById(doc, tid);
+    if (it.parentLine !== tg.parentLine || it.section !== tg.section) fail('같은 부모 아래 항목끼리만 순서를 바꿀 수 있음');
+    const [s, e] = itemBlock(doc, it);
+    const [ts, te] = itemBlock(doc, tg);
+    const block = doc.lines.slice(s, e);
+    const rest = [...doc.lines.slice(0, s), ...doc.lines.slice(e)];
+    const shift = (n: number) => (n > s ? n - (e - s) : n);
+    const at = shift(position === 'before' ? ts : te);
+    const next = [...rest.slice(0, at), ...block, ...rest.slice(at)];
+    return next.every((l, i) => l === doc.lines[i]) ? null : next;
+  });
+  const doc = (await vault.readDoc(a.file)) ?? fail('파일이 사라짐');
+  return findById(doc, id);
+}
+
 /** 하위 항목까지 블록째 다른 날짜(또는 Inbox)로 옮긴다 */
 export async function moveTask(vault: Vault, ref: string, toDate?: string): Promise<Item> {
   checkDate(toDate, 'toDate');

@@ -4,7 +4,7 @@ import { useStore } from '../store';
 import { addDaysStr, fmtShortDate, fmtTime, todayStr } from '../lib';
 import { Icon } from './ui';
 import { RollNumber } from './Motion';
-import { useDrag, useItemDrag } from '../drag';
+import { reorderGroup, useDrag, useItemDrag } from '../drag';
 import { useTheme } from '../themes';
 
 const STATUS_BADGE: Partial<Record<TimeStatus, { label: string; cls: string }>> = {
@@ -78,10 +78,12 @@ export interface RowProps {
   extra?: ReactNode;
   /** 부모가 목록에 없는 하위 항목: 앞에 ↳ 표시 */
   sub?: boolean;
+  /** 끌어서 같은 부모 아래 형제끼리 순서 바꾸기 (Daily 목록) */
+  reorder?: boolean;
 }
 
 /** 항목 한 줄. 클릭 = 편집, 체크박스 = 완료, 끌기 = 다른 날짜/시간으로 */
-export function ItemRow({ item, status, depth = 0, showWhere, showDue = true, actions = ['tomorrow', 'delete'], compact, extra, sub }: RowProps) {
+export function ItemRow({ item, status, depth = 0, showWhere, showDue = true, actions = ['tomorrow', 'delete'], compact, extra, sub, reorder }: RowProps) {
   const { op, edit, editing } = useStore();
   const flash = useStore((s) => s.highlight.has(item.ref));
   const today = todayStr();
@@ -92,19 +94,24 @@ export function ItemRow({ item, status, depth = 0, showWhere, showDue = true, ac
   const dueSoon = item.due && !done ? item.due <= addDaysStr(today, 2) : false;
   const drag = useItemDrag(item);
   const lifted = useDrag((s) => s.item?.ref === item.ref);
+  // 순서 바꾸기: 끌고 있는 항목이 같은 묶음이면 이 줄 위/아래에 놓일 자리 선을 그린다
+  const group = reorderGroup(item);
+  const mark = useDrag((s) => (reorder && s.item && s.item.ref !== item.ref && s.target?.kind === 'reorder' && s.target.ref === item.ref && reorderGroup(s.item) === group ? s.target.position : null));
 
   return (
     <div
       role="button"
       tabIndex={0}
       {...drag}
+      {...(reorder ? { 'data-drop': 'reorder', 'data-ref': item.ref, 'data-group': group } : {})}
       onClick={() => edit(item)}
       onKeyDown={(e) => e.key === 'Enter' && edit(item)}
       className={`group flex cursor-pointer touch-none items-center gap-2.5 rounded-lg pr-1.5 transition-colors select-none ${lifted ? 'opacity-30 outline-1 outline-dashed outline-accent/60' : ''} ${compact ? 'py-1' : 'py-[7px]'} ${
         selected ? 'bg-hover' : status === 'ongoing' ? 'bg-accent-soft' : 'hover:bg-surface-2'
       } ${flash ? 'flash' : ''}`}
-      style={{ paddingLeft: 8 + depth * 20 }}
+      style={{ paddingLeft: 8 + depth * 20, position: 'relative' }}
     >
+      {mark && <span className={`pointer-events-none absolute right-1 left-1 h-[2px] rounded-full bg-accent ${mark === 'before' ? '-top-px' : '-bottom-px'}`} />}
       {sub && (
         <span title="Subtask" className="-mr-1 shrink-0 text-faint">
           <svg viewBox="0 0 12 12" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

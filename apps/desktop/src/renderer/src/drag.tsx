@@ -11,16 +11,24 @@ import { fmtShortDate, fmtTime, todayStr } from './lib';
  * 놓을 곳 표시 (HTML 속성):
  *   data-drop="date" data-date="YYYY-MM-DD"                     → 그날로 이동
  *   data-drop="timeline" data-date data-from(분) data-hh(시간당 px) → 그 시각으로 시간 할당
+ *   data-drop="reorder" data-ref data-group(파일#부모줄)            → 같은 부모 아래 형제 앞/뒤로 순서 바꾸기 (Daily 목록)
  */
+
+/** 순서 바꾸기 묶음: 같은 파일·같은 부모 아래 형제끼리만 */
+export const reorderGroup = (i: Item) => `${i.file}#${i.parentLine ?? 'root'}`;
 
 const SNAP = 15;
 
 export interface DropTarget {
-  kind: 'date' | 'timeline';
+  kind: 'date' | 'timeline' | 'reorder';
   key: string;
   date: string;
   /** timeline일 때 놓일 시작 시각(분) */
   minute?: number;
+  /** reorder일 때 기준 항목과 앞/뒤, 묶음 */
+  ref?: string;
+  position?: 'before' | 'after';
+  group?: string;
 }
 
 interface DragState {
@@ -41,6 +49,12 @@ function findTarget(x: number, y: number): DropTarget | null {
   if (!el) return null;
   const kind = el.dataset['drop'] as DropTarget['kind'];
   const date = el.dataset['date'] ?? '';
+  if (kind === 'reorder') {
+    const rect = el.getBoundingClientRect();
+    const ref = el.dataset['ref'] ?? '';
+    const position = y < rect.top + rect.height / 2 ? 'before' : 'after';
+    return { kind, key: `r:${ref}:${position}`, date, ref, position, group: el.dataset['group'] ?? '' };
+  }
   if (kind === 'timeline') {
     const rect = el.getBoundingClientRect();
     const from = Number(el.dataset['from'] ?? 0);
@@ -64,6 +78,10 @@ function swallowNextClick() {
 
 async function drop(item: Item, t: DropTarget) {
   const { op } = useStore.getState();
+  if (t.kind === 'reorder') {
+    if (t.ref && t.ref !== item.ref && t.group === reorderGroup(item)) await op('reorder', item.ref, t.ref, t.position ?? 'before');
+    return;
+  }
   if (t.kind === 'date') {
     if (t.date && t.date !== item.fileDate) await op('move', item.ref, t.date);
     return;
@@ -125,7 +143,7 @@ export function DragLayer() {
   const { item, x, y, dx, dy, width, target } = useDrag();
   if (!item) return null;
   const today = todayStr();
-  const hint = target
+  const hint = target && target.kind !== 'reorder'
     ? target.kind === 'timeline'
       ? `${target.date !== item.fileDate ? `${fmtShortDate(target.date, today)} ` : ''}${timeOfMinutes(target.minute ?? 0)}`
       : fmtShortDate(target.date, today)

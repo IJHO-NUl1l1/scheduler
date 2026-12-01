@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useStore } from '../store';
-import { dayInfo, addDaysStr, dayOrder, fmtLongDate, statusFor, todayStr, useNow, fmtShortDate } from '../lib';
+import { dayInfo, addDaysStr, fmtLongDate, statusFor, todayStr, useNow, fmtShortDate } from '../lib';
 import { PageBody, PageHeader } from '../components/Shell';
 import { QuickAdd } from '../components/QuickAdd';
 import { ItemTree, justCompleted, useLingerRefresh } from '../components/ItemRow';
@@ -8,7 +8,7 @@ import { Timeline } from '../components/Timeline';
 import { Card, Empty, Pager, SectionTitle } from '../components/ui';
 
 export function Day() {
-  const { day, dayView, home, go, op, app, hideDone, setHideDone } = useStore();
+  const { day, dayView, home, go, op, app, hideDone, setHideDone, edit } = useStore();
   useLingerRefresh();
   const now = useNow();
   const today = todayStr();
@@ -17,10 +17,13 @@ export function Day() {
   useEffect(() => setHeadline(dayView?.headline ?? ''), [dayView?.date, dayView?.headline]);
 
   const items = dayView?.date === day ? dayView.items.filter((i) => i.kind !== 'note') : [];
-  const shown = dayOrder(hideDone ? items.filter((i) => !(i.kind === 'task' && i.done) || justCompleted(i.ref)) : items);
+  // 목록은 할 일만, 파일 순서 그대로: 끌어서 바꾼 순서를 따르고 완료해도 자리를 지킨다 (일정은 타임라인에)
+  const tasks = items.filter((i) => i.kind === 'task').sort((a, b) => a.line - b.line);
+  const alldays = items.filter((i) => i.kind === 'allday');
+  const shown = hideDone ? tasks.filter((i) => !i.done || justCompleted(i.ref)) : tasks;
   const statusOf = (i: (typeof items)[number]) => statusFor(i, day, now);
-  const doneCount = items.filter((i) => i.kind === 'task' && i.done).length;
-  const taskCount = items.filter((i) => i.kind === 'task').length;
+  const doneCount = tasks.filter((i) => i.done).length;
+  const taskCount = tasks.length;
   const overdue = isToday ? (home?.today.overdue ?? []) : [];
   // 오늘 볼 때는 다른 날짜에서 오늘 마감/예정인 것도 함께
   const pulledIn = isToday ? (home?.today.items.map((x) => x.item).filter((i) => i.fileDate !== today) ?? []) : [];
@@ -61,14 +64,28 @@ export function Day() {
             )}
   
             <Card
-              title={`Tasks & events${taskCount ? ` · ${doneCount}/${taskCount} done` : ''}`}
+              title={`Tasks${taskCount ? ` · ${doneCount}/${taskCount} done` : ''}`}
               right={
                 <button type="button" onClick={() => setHideDone(!hideDone)} className="text-[12px] text-muted hover:text-ink">
                   {hideDone ? 'Show done' : 'Hide done'}
                 </button>
               }
             >
-              {shown.length ? <ItemTree items={shown} statusOf={isToday ? statusOf : (i) => statusFor(i, day, now)} /> : <Empty>{items.length ? '모두 완료했어요.' : '아직 아무것도 없어요. 위에서 추가하세요.'}</Empty>}
+              {alldays.length > 0 && (
+                <div className="mb-2 flex flex-wrap gap-1.5">
+                  {alldays.map((e) => (
+                    <button key={e.ref} type="button" onClick={() => edit(e)} className="flex items-center gap-1.5 rounded-md border border-line/70 px-2 py-0.5 text-[12px] text-muted hover:text-ink" title="All-day event">
+                      <span className="h-1.5 w-1.5 rounded-full bg-event" />
+                      {e.text}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {shown.length ? (
+                <ItemTree items={shown} statusOf={isToday ? statusOf : (i) => statusFor(i, day, now)} rowProps={{ reorder: true }} />
+              ) : (
+                <Empty>{tasks.length ? '모두 완료했어요.' : '아직 할 일이 없어요. 위에서 추가하세요.'}</Empty>
+              )}
               {pulledIn.length > 0 && (
                 <div className="mt-3 border-t border-line pt-3">
                   <SectionTitle>Due or scheduled today</SectionTitle>

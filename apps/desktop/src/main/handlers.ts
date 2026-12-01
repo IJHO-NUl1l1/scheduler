@@ -12,6 +12,7 @@ import {
   getRange,
   getYear,
   moveTask,
+  reorderTask,
   parseDate,
   parseQuickAdd,
   setHeadline,
@@ -136,6 +137,10 @@ export function makeOps(planner: PlannerService) {
     move: async (ref, toDate) => {
       const r = await planner.run((vault) => moveTask(vault, ref, toDate ?? undefined));
       return { message: `${dayLabel(toDate)}(으)로 옮김 · ${r.value.text}`, item: r.value, ...(r.undoId ? { undoId: r.undoId } : {}) };
+    },
+    reorder: async (ref, targetRef, position) => {
+      const r = await planner.run((vault) => reorderTask(vault, ref, targetRef, position));
+      return { message: `순서 바꿈 · ${r.value.text}`, item: r.value, ...(r.undoId ? { undoId: r.undoId } : {}) };
     },
     remove: async (ref) => {
       const r = await planner.run(async (vault) => {

@@ -3,6 +3,7 @@ import {
   addEvent,
   addTask,
   completeTask,
+  reorderTask,
   deleteTask,
   moveTask,
   setGoals,
@@ -127,6 +128,26 @@ describe('줄 단위 수정', () => {
     expect(backLines).toContain('  - [ ] 자식2 🆔 c00002');
     expect(backLines).toContain('- [ ] 부모 🆔 p00001');
     expect(back).toContain('  - [x] 자식1 🆔 c00001 ✅ 2026-11-24'); // 다른 가지는 그대로
+  });
+
+  it('reorderTask: 하위까지 블록째 형제 앞/뒤로 옮긴다', async () => {
+    const D = 'Daily/2026-11-24.md';
+    const SRC = [
+      '## 할 일',
+      '- [ ] A 🆔 a00001',
+      '  - [x] A-1 🆔 a00011 ✅ 2026-11-24',
+      '- [ ] B 🆔 b00001',
+      '- [ ] C 🆔 c00001',
+      '',
+      '## 메모',
+      '',
+    ].join('\n');
+    ctx = await makeVault({ [D]: SRC });
+    await reorderTask(ctx.vault, 'a00001', 'c00001', 'after');
+    expect((await ctx.read(D)).split('\n').slice(1, 5)).toEqual(['- [ ] B 🆔 b00001', '- [ ] C 🆔 c00001', '- [ ] A 🆔 a00001', '  - [x] A-1 🆔 a00011 ✅ 2026-11-24']);
+    await reorderTask(ctx.vault, 'c00001', 'b00001', 'before');
+    expect((await ctx.read(D)).split('\n').slice(1, 3)).toEqual(['- [ ] C 🆔 c00001', '- [ ] B 🆔 b00001']);
+    await expect(reorderTask(ctx.vault, 'a00011', 'b00001', 'before')).rejects.toThrow();
   });
 
   it('부모를 완료 취소하면 하위 할 일도 모두 완료 취소', async () => {
