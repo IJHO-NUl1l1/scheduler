@@ -41,18 +41,18 @@ export function QuickAdd({ defaultDate, placeholder, autoFocus, onDone, classNam
               onDone?.();
             }
           }}
-          placeholder={placeholder ?? (defaultDate ? `${fmtShortDate(defaultDate, today)}에 추가 — 15시-16시 회의 @ · 보고서 ~금요일 !` : '인박스에 추가')}
+          placeholder={placeholder ?? (defaultDate ? `Add to ${fmtShortDate(defaultDate, today)} — 15시-16시 회의 @ · 보고서 ~금요일 !` : 'Add to backlog')}
           className="h-9 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-faint"
         />
       </div>
       {preview && (
         <div className="absolute top-full right-0 left-0 z-30 mt-1 flex flex-wrap items-center gap-1 rounded-lg border border-line bg-surface px-3 py-2 text-[11px] text-muted shadow-lg shadow-black/40">
-          <Chip strong>{preview.date === null ? '인박스' : fmtShortDate(preview.date, today)}</Chip>
+          <Chip strong>{preview.date === null ? 'Backlog' : fmtShortDate(preview.date, today)}</Chip>
           {preview.start && <Chip>{preview.end ? `${preview.start}–${preview.end}` : preview.start}</Chip>}
-          {preview.kind === 'event' && <Chip>일정</Chip>}
-          {preview.due && <Chip>마감 {fmtShortDate(preview.due, today)}</Chip>}
-          {preview.priority && <Chip>{preview.priority === 'highest' ? '최상' : '높음'}</Chip>}
-          <span className="ml-1 truncate text-ink">{preview.text || '(내용 없음)'}</span>
+          {preview.kind === 'event' && <Chip>Event</Chip>}
+          {preview.due && <Chip>Due {fmtShortDate(preview.due, today)}</Chip>}
+          {preview.priority && <Chip>{preview.priority === 'highest' ? 'Highest' : 'High'}</Chip>}
+          <span className="ml-1 truncate text-ink">{preview.text || '(empty)'}</span>
           <span className="ml-auto text-faint">Enter</span>
         </div>
       )}

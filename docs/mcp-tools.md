@@ -37,7 +37,7 @@
 | `add_task` | `text`, `date?`(없으면 Inbox), `start?`, `end?`, `due?`, `priority?`, `parentId?` | 할 일 추가, ID 부여 |
 | `update_task` | `id`, 바꿀 필드 | 내용·마감·우선순위 수정 |
 | `set_task_time` | `id`, `start?`, `end?` | 시간 할당/변경. 둘 다 없으면 시간 빼기 |
-| `complete_task` | `id`, `done?` | 완료/완료 취소, ✅ 날짜 기록 |
+| `complete_task` | `id`, `done?` | 완료/완료 취소, ✅ 날짜 기록. 부모·하위가 함께 움직인다: 부모를 완료/취소하면 하위 할 일 모두 완료/취소. 하위 할 일이 모두 끝나면 부모도 자동 완료, 하나라도 남으면 부모도 취소 (조부모까지) |
 | `move_task` | `id`, `toDate?`(없으면 Inbox) | 다른 날짜로 이동 |
 | `delete_task` | `id` | 삭제 |
 | `add_event` | `date`, `start?`, `end?`, `title` | 체크박스 없는 일정 추가 (`start` 없으면 종일) |

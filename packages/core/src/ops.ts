@@ -201,19 +201,63 @@ export async function setTaskTime(vault: Vault, ref: string, start?: string, end
   });
 }
 
+/**
+ * 완료/완료 취소. 부모와 하위 할 일은 함께 움직인다:
+ * - 아래로: 부모를 완료/완료 취소하면 하위 할 일(손자까지)도 모두 완료/완료 취소
+ * - 위로: 하위 할 일이 모두 완료되면 부모도 자동 완료, 하나라도 안 끝났으면 부모도 완료 취소 (조부모까지 차례로)
+ * 이미 원하는 상태인 줄은 건드리지 않는다 (완료 날짜 ✅ 보존). 할 일이 아닌 줄(메모·일정)은 세지 않는다.
+ */
 export async function completeTask(vault: Vault, ref: string, today: string, done = true): Promise<Item> {
   checkDate(today, 'today');
+  const item = await completeLine(vault, ref, today, done);
+  if (item.id) await cascadeDone(vault, item.file, item.id, today, done);
+  return item;
+}
+
+function setDone(p: ParsedLine, today: string, done: boolean): ParsedLine {
+  p.done = done;
+  if (done) {
+    p.status = 'x';
+    p.doneDate = today;
+  } else {
+    p.status = ' ';
+    delete p.doneDate;
+  }
+  return p;
+}
+
+async function cascadeDone(vault: Vault, file: string, id: string, today: string, done: boolean): Promise<void> {
+  await vault.modify(file, (doc) => {
+    const it = findById(doc, id);
+    // 줄 번호 → 바뀐 뒤의 완료 상태
+    const state = new Map<number, boolean>();
+    for (const x of doc.items) if (x.kind === 'task') state.set(x.line, !!x.done);
+    state.set(it.line, done);
+    // 아래로: 블록 안 하위 할 일 모두 같은 상태로
+    const [, end] = itemBlock(doc, it);
+    for (const c of doc.items) if (c.line > it.line && c.line < end && c.kind === 'task') state.set(c.line, done);
+    // 위로: 부모마다 바로 아래 하위 할 일이 모두 끝났는지로 다시 정한다
+    for (let pl = it.parentLine; pl !== undefined; ) {
+      const parent = doc.items.find((x) => x.line === pl);
+      if (!parent) break;
+      if (parent.kind === 'task') {
+        const kids = doc.items.filter((x) => x.parentLine === parent.line && x.kind === 'task');
+        if (kids.length) state.set(parent.line, kids.every((k) => state.get(k.line)));
+      }
+      pl = parent.parentLine;
+    }
+    const targets = doc.items.filter((x) => x.kind === 'task' && x.line !== it.line && state.get(x.line) !== !!x.done);
+    if (!targets.length) return null;
+    let lines = doc.lines;
+    for (const t of targets) lines = replaceLines(lines, t.line, t.line + 1, [formatLine(setDone({ ...t, tags: [...t.tags] }, today, !!state.get(t.line)))]);
+    return lines;
+  });
+}
+
+async function completeLine(vault: Vault, ref: string, today: string, done: boolean): Promise<Item> {
   return mutateLine(vault, ref, (p) => {
     if (p.kind !== 'task') fail('체크박스가 있는 할 일만 완료 처리할 수 있음');
-    p.done = done;
-    if (done) {
-      p.status = 'x';
-      p.doneDate = today;
-    } else {
-      p.status = ' ';
-      delete p.doneDate;
-    }
-    return p;
+    return setDone(p, today, done);
   });
 }
 

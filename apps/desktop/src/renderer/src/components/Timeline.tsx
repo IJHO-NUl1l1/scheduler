@@ -217,8 +217,10 @@ export function Timeline({
 
         {isToday && nowMin >= from && nowMin <= to && (
           <div className="pointer-events-none absolute right-0 left-0 z-10" style={{ top: px(nowMin) }}>
-            <div className="relative h-[1.5px] bg-now">
-              <span className="tabular absolute -top-[9px] -left-12 w-[42px] rounded bg-now px-1 text-center text-[10px] font-semibold text-white">{timeOfMinutes(nowMin)}</span>
+            {/* 현재 시각 선. 모양은 테마가 바꾼다 (styles.css .now-line / .now-pill) */}
+            <div className="now-line relative h-[1.5px] bg-now" data-half={nowMin < 12 * 60 ? 'am' : 'pm'}>
+              <span aria-hidden className="now-lights" />
+              <span className="now-pill tabular absolute -top-[9px] -left-12 w-[42px] rounded bg-now px-1 text-center text-[10px] font-semibold text-white">{timeOfMinutes(nowMin)}</span>
             </div>
           </div>
         )}

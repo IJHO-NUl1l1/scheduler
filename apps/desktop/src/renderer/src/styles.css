@@ -41,6 +41,8 @@
   --card-border: var(--line);
   --card-glow: none;
   /* 기록 잔디 5단계 (GitHub 다크와 같은 초록) */
+  /* 목표 화면: 달성 링·점 */
+  --goal-ring: var(--ok);
   --heat-0: rgb(255 255 255 / 0.06);
   --heat-1: #0e4429;
   --heat-2: #006d32;
@@ -79,6 +81,7 @@
   --card-border: #22402f;
   --card-glow: 0 0 0 1px rgb(233 196 106 / 0.04), 0 14px 34px -20px rgb(67 168 101 / 0.35);
   /* 기록 잔디(완료율): 짙은 초록 → 초록 → 빨강, 모두 끝낸 날은 금별 (themes.tsx heatFull) */
+  --goal-ring: var(--gold);
   --heat-0: rgb(255 255 255 / 0.05);
   --heat-1: #1f4a33;
   --heat-2: #2f8a52;
@@ -362,4 +365,186 @@ h3 {
 :root[data-intro] .bulb,
 :root[data-intro] .twinkle-soft {
   animation-play-state: paused;
+}
+
+/* 크리스마스: 타임라인 현재 시각 = 지팡이 사탕 줄 (오전 초록·흰, 오후 빨강·흰) + 담쟁이처럼 감긴 전구 줄. 움직임·빛 번짐 없음 */
+.now-lights {
+  display: none;
+}
+:root[data-theme='christmas'] .now-line {
+  --candy: #2f8a52;
+  height: 4px;
+  margin-top: -1.25px;
+  border-radius: 9999px;
+  background: repeating-linear-gradient(-45deg, var(--candy) 0 6px, #f6f0e1 6px 12px);
+}
+:root[data-theme='christmas'] .now-line[data-half='pm'] {
+  --candy: #d6393f;
+}
+:root[data-theme='christmas'] .now-pill {
+  top: -8px;
+  background: var(--candy);
+  color: #fff8f0;
+}
+:root[data-theme='christmas'] .now-lights {
+  display: block;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -11px;
+  height: 26px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='26' viewBox='0 0 300 26'%3E%3Cdefs%3E%3CradialGradient id='g0'%3E%3Cstop offset='0' stop-color='%23e04048' stop-opacity='.55'/%3E%3Cstop offset='1' stop-color='%23e04048' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='g1'%3E%3Cstop offset='0' stop-color='%23e9c46a' stop-opacity='.55'/%3E%3Cstop offset='1' stop-color='%23e9c46a' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='g2'%3E%3Cstop offset='0' stop-color='%233fae66' stop-opacity='.55'/%3E%3Cstop offset='1' stop-color='%233fae66' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='g3'%3E%3Cstop offset='0' stop-color='%23f4efe2' stop-opacity='.55'/%3E%3Cstop offset='1' stop-color='%23f4efe2' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='g4'%3E%3Cstop offset='0' stop-color='%237fb6e8' stop-opacity='.55'/%3E%3Cstop offset='1' stop-color='%237fb6e8' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M0 13 C7.6 9.4 14.0 9.4 21.6 13 C30.2 19.2 37.5 19.2 46.1 13 C54.7 9.8 62.1 9.8 70.8 13 C76.5 18.9 81.4 18.9 87.1 13 C92.0 9.7 96.3 9.7 101.2 13 C108.2 18.4 114.2 18.4 121.2 13 C127.7 8.8 133.2 8.8 139.6 13 C149.0 17.4 157.1 17.4 166.6 13 C175.3 7.1 182.9 7.1 191.6 13 C199.9 16.1 207.0 16.1 215.2 13 C223.3 9.8 230.2 9.8 238.2 13 C246.8 19.2 254.2 19.2 262.8 13 C268.5 8.2 273.4 8.2 279.1 13 C286.4 16.3 292.7 16.3 300.0 13' fill='none' stroke='%232f6b45' stroke-width='1.3'/%3E%3Cg transform='rotate%2824 10.8 8.2%29'%3E%3Ccircle cx='10.8' cy='4.7' r='6.7' fill='url%28%23g0%29'/%3E%3Crect x='9.7' y='6.7' width='2.3' height='1.5' rx='.4' fill='%23a8894a'/%3E%3Cellipse cx='10.8' cy='4.7' rx='2.0' ry='2.7' fill='%23e04048'/%3E%3Cellipse cx='10.2' cy='3.9' rx='0.5' ry='0.9' fill='%23fff' opacity='.55'/%3E%3C/g%3E%3Cg transform='rotate%2819 33.9 20.4%29'%3E%3Ccircle cx='33.9' cy='24.3' r='7.4' fill='url%28%23g2%29'/%3E%3Crect x='32.6' y='20.4' width='2.5' height='1.7' rx='.4' fill='%23a8894a'/%3E%3Cellipse cx='33.9' cy='24.3' rx='2.2' ry='3.0' fill='%233fae66'/%3E%3Cellipse cx='33.2' cy='25.2' rx='0.6' ry='1.0' fill='%23fff' opacity='.55'/%3E%3C/g%3E%3Cg transform='rotate%28-4 58.4 8.6%29'%3E%3Ccircle cx='58.4' cy='5.4' r='6.1' fill='url%28%23g0%29'/%3E%3Crect x='57.4' y='7.2' width='2.1' height='1.4' rx='.4' fill='%23a8894a'/%3E%3Cellipse cx='58.4' cy='5.4' rx='1.8' ry='2.4' fill='%23e04048'/%3E%3Cellipse cx='57.9' cy='4.6' rx='0.5' ry='0.8' fill='%23fff' opacity='.55'/%3E%3C/g%3E%3Cg transform='rotate%287 78.9 20.1%29'%3E%3Ccircle cx='78.9' cy='23.4' r='6.4' fill='url%28%23g4%29'/%3E%3Crect x='77.8' y='20.1' width='2.2' height='1.5' rx='.4' fill='%23a8894a'/%3E%3Cellipse cx='78.9' cy='23.4' rx='1.9' ry='2.6' fill='%237fb6e8'/%3E%3Cellipse cx='78.3' cy='24.2' rx='0.5' ry='0.9' fill='%23fff' opacity='.55'/%3E%3C/g%3E%3Cpath d='M90.4 11.0 q3 -2.6 6.4 -0.4 q-3.2 2.2 -6.4 0.4z' fill='%233f8a57' transform='rotate%2823 90.4 11.0%29'/%3E%3Cg transform='rotate%28-19 111.2 19.6%29'%3E%3Ccircle cx='111.2' cy='23.1' r='6.7' fill='url%28%23g3%29'/%3E%3Crect x='110.1' y='19.6' width='2.3' height='1.6' rx='.4' fill='%23a8894a'/%3E%3Cellipse cx='111.2' cy='23.1' rx='2.0' ry='2.7' fill='%23f4efe2'/%3E%3Cellipse cx='110.6' cy='24.0' rx='0.5' ry='0.9' fill='%23fff' opacity='.55'/%3E%3C/g%3E%3Cg transform='rotate%2816 130.4 7.6%29'%3E%3Ccircle cx='130.4' cy='4.9' r='5.3' fill='url%28%23g1%29'/%3E%3Crect x='129.5' y='6.4' width='1.8' height='1.2' rx='.4' fill='%23a8894a'/%3E%3Cellipse cx='130.4' cy='4.9' rx='1.5' ry='2.1' fill='%23e9c46a'/%3E%3Cellipse cx='129.9' cy='4.2' rx='0.4' ry='0.7' fill='%23fff' opacity='.55'/%3E%3C/g%3E%3Cg transform='rotate%28-23 153.1 18.6%29'%3E%3Ccircle cx='153.1' cy='22.1' r='6.7' fill='url%28%23g2%29'/%3E%3Crect x='152.0' y='18.6' width='2.3' height='1.6' rx='.4' fill='%23a8894a'/%3E%3Cellipse cx='153.1' cy='22.1' rx='2.0' ry='2.7' fill='%233fae66'/%3E%3Cellipse cx='152.5' cy='23.0' rx='0.5' ry='0.9' fill='%23fff' opacity='.55'/%3E%3C/g%3E%3Cpath d='M180.4 9.4 q3 -2.6 6.4 -0.4 q-3.2 2.2 -6.4 0.4z' fill='%233f8a57' transform='rotate%2820 180.4 9.4%29'/%3E%3Cg transform='rotate%287 226.7 8.6%29'%3E%3Ccircle cx='226.7' cy='5.5' r='6.0' fill='url%28%23g4%29'/%3E%3Crect x='225.7' y='7.2' width='2.0' height='1.4' rx='.4' fill='%23a8894a'/%3E%3Cellipse cx='226.7' cy='5.5' rx='1.7' ry='2.4' fill='%237fb6e8'/%3E%3Cellipse cx='226.2' cy='4.7' rx='0.5' ry='0.8' fill='%23fff' opacity='.55'/%3E%3C/g%3E%3Cpath d='M250.0 16.7 q3 -2.6 6.4 -0.4 q-3.2 2.2 -6.4 0.4z' fill='%233f8a57' transform='rotate%28-23 250.0 16.7%29'/%3E%3Cg transform='rotate%2824 270.9 7.0%29'%3E%3Ccircle cx='270.9' cy='4.0' r='5.7' fill='url%28%23g3%29'/%3E%3Crect x='270.0' y='5.7' width='1.9' height='1.3' rx='.4' fill='%23a8894a'/%3E%3Cellipse cx='270.9' cy='4.0' rx='1.7' ry='2.3' fill='%23f4efe2'/%3E%3Cellipse cx='270.4' cy='3.3' rx='0.4' ry='0.8' fill='%23fff' opacity='.55'/%3E%3C/g%3E%3Cg transform='rotate%2812 289.5 17.5%29'%3E%3Ccircle cx='289.5' cy='20.5' r='5.6' fill='url%28%23g1%29'/%3E%3Crect x='288.6' y='17.5' width='1.9' height='1.3' rx='.4' fill='%23a8894a'/%3E%3Cellipse cx='289.5' cy='20.5' rx='1.6' ry='2.3' fill='%23e9c46a'/%3E%3Cellipse cx='289.0' cy='21.2' rx='0.4' ry='0.8' fill='%23fff' opacity='.55'/%3E%3C/g%3E%3C/svg%3E") repeat-x left center / 300px 26px;
+  pointer-events: none;
+}
+
+/*
+ * 목표 게이지 (components/GoalGauge.tsx, Goals 화면 달력 게이지)
+ * 광·그라데이션·테두리 없는 단색. 기본: 차분한 초록. 크리스마스: 가라앉은 벽돌빨강.
+ */
+:root {
+  --gauge-fill: color-mix(in srgb, var(--ok) 78%, var(--surface));
+  --gauge-track: var(--surface-2);
+}
+:root[data-theme='christmas'] {
+  --gauge-fill: #a5464a;
+  --gauge-track: #183126;
+}
+.gauge-track {
+  background: var(--gauge-track);
+}
+.gauge-empty {
+  background: transparent;
+  border: 1px dashed var(--line);
+}
+.gauge-fill {
+  background: var(--gauge-fill);
+}
+
+/* 달력 게이지: 달의 날짜 칸이 달성률만큼 1일부터 차오른다 */
+.ycal-cell {
+  background: var(--gauge-track);
+}
+.ycal-cell[data-on] {
+  background: var(--gauge-fill);
+}
+
+/*
+ * 채팅 창 (components/ChatPanel.tsx)
+ * 기본: 차분한 회색 말풍선, 강조색 보내기 버튼.
+ * 크리스마스: 위쪽이 살짝 짙은 초록인 바탕, 짙은 크랜베리 말풍선, 금빛 구분선·입력 테두리. 빛·움직임 없음.
+ */
+.chat-panel {
+  background: var(--bg);
+}
+.chat-rule {
+  background: var(--line);
+}
+.chat-dot {
+  background: var(--accent);
+}
+.chat-mode-on {
+  background: var(--surface-2);
+}
+.chat-suggest:hover {
+  background: var(--surface-2);
+  border-color: var(--faint);
+}
+.chat-user {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+/* 입력 칸: 눌러도 테두리·윤곽선이 바뀌지 않는다 */
+.chat-composer textarea:focus-visible {
+  outline: none;
+}
+.chat-composer {
+  background: var(--surface);
+  border-color: var(--line);
+}
+.chat-send {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+:root[data-theme='christmas'] .chat-panel {
+  background: linear-gradient(180deg, #0d1c14 0, var(--bg) 240px);
+}
+:root[data-theme='christmas'] .chat-rule {
+  background: linear-gradient(90deg, rgb(233 196 106 / 0.45), rgb(233 196 106 / 0.06));
+}
+:root[data-theme='christmas'] .chat-mode-on {
+  background: #1d3a2a;
+}
+:root[data-theme='christmas'] .chat-suggest:hover {
+  background: #13281d;
+  border-color: rgb(233 196 106 / 0.35);
+}
+:root[data-theme='christmas'] .chat-user {
+  background: #34171a;
+  border-color: rgb(214 57 63 / 0.35);
+}
+:root[data-theme='christmas'] .chat-composer {
+  background: #0f2018;
+  border-color: #22402f;
+}
+.chat-hero {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+/* Claude 답의 프로필 사진과 말풍선 */
+.chat-avatar {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.chat-bot {
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+:root[data-theme='christmas'] .chat-avatar {
+  background: #13281d;
+  border-color: rgb(233 196 106 / 0.4);
+}
+:root[data-theme='christmas'] .chat-bot {
+  background: #10231a;
+  border-color: #22402f;
+}
+
+/*
+ * 움직임 (components/Motion.tsx)
+ * 숫자: 자리마다 0~9 띠가 굴러가는 다이얼. 게이지: 서서히 차오름.
+ */
+.roll-digit {
+  line-height: 1.2;
+  clip-path: inset(0 -2px);
+}
+.roll-strip > span {
+  display: block;
+  line-height: 1.2;
+}
+.roll-strip {
+  transition: transform 0.65s cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+.gauge-fill,
+.progress-fill {
+  transition: width 0.8s cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .roll-strip,
+  .gauge-fill,
+  .progress-fill {
+    transition: none;
+  }
+}
+.heat-cell {
+  transition: background-color 0.5s ease;
+}
+/* 사이드바 접기/펼치기 (Ctrl+B) */
+.sidebar-wrap {
+  transition: width 0.28s cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-wrap {
+    transition: none;
+  }
 }

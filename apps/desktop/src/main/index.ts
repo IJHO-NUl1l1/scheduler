@@ -59,10 +59,10 @@ function createTray(): void {
   tray.setToolTip('Scheduler');
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: '열기', click: () => showWindow() },
+      { label: 'Open', click: () => showWindow() },
       { type: 'separator' },
       {
-        label: '종료',
+        label: 'Quit',
         click: () => {
           quitting = true;
           app.quit();

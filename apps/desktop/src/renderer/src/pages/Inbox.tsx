@@ -12,15 +12,15 @@ export function Inbox() {
   const done = items.filter((i) => i.kind === 'task' && i.done && !justCompleted(i.ref));
   return (
     <>
-      <PageHeader title="인박스" sub="날짜가 정해지지 않은 할 일. 누르거나 끌어서 날짜를 정해요." addDate={null} addPlaceholder="인박스에 추가" />
+      <PageHeader title="Backlog" sub="날짜가 정해지지 않은 할 일. 누르거나 끌어서 날짜를 정해요." addDate={null} addPlaceholder="Add to backlog" />
       <PageBody>
         <div className="mx-auto max-w-[820px] space-y-4 px-6 py-6">
-          <Card title={`할 일 ${open.length}`}>
+          <Card title={`Open ${open.length}`}>
             {open.length ? <ItemTree items={open} rowProps={{ actions: ['today', 'tomorrow', 'delete'] }} /> : <Empty>비어 있어요.</Empty>}
-            <QuickAdd defaultDate={null} className="mt-3" placeholder="인박스에 추가 (날짜를 쓰면 그날로: 내일 책 반납)" />
+            <QuickAdd defaultDate={null} className="mt-3" placeholder="Add to backlog (날짜를 쓰면 그날로: 내일 책 반납)" />
           </Card>
           {done.length > 0 && (
-            <Card title={`완료 ${done.length}`}>
+            <Card title={`Done ${done.length}`}>
               <ItemTree items={done} />
             </Card>
           )}

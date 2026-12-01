@@ -329,7 +329,7 @@ export function createServer(vault: Vault, opts: ServerOptions = {}): McpServer 
     'complete_task',
     {
       title: '완료 처리',
-      description: '할 일을 완료(또는 done=false로 완료 취소). 완료일은 오늘.',
+      description: '할 일을 완료(또는 done=false로 완료 취소). 완료일은 오늘. 하위 할 일과 부모는 자동으로 맞춰진다(부모 → 하위 모두, 하위가 모두 끝나면 부모 완료·하나라도 남으면 부모 취소). 부모를 따로 처리하지 않는다.',
       inputSchema: { ref, done: z.boolean().optional().describe('기본 true') },
       annotations: { ...WRITE, idempotentHint: true },
     },

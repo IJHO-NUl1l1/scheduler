@@ -33,7 +33,7 @@ export function Dashboard() {
               {subline && <span className="text-accent">{subline}</span>}
               {home.today.headline && (
                 <span>
-                  오늘은 <span className="text-ink">{home.today.headline}</span>
+                  Today · <span className="text-ink">{home.today.headline}</span>
                 </span>
               )}
             </span>
@@ -49,7 +49,7 @@ export function Dashboard() {
               className={`flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12px] font-medium transition-colors ${editLayout ? 'bg-accent text-on-accent' : 'text-faint hover:bg-surface-2 hover:text-ink'}`}
             >
               <Icon name="dashboard" size={13} />
-              {editLayout ? '편집 완료' : '화면 편집'}
+              {editLayout ? 'Done' : 'Edit layout'}
             </button>
           </div>
           {editLayout && <EditBar />}
@@ -66,17 +66,17 @@ function EditBar() {
   const used = new Set(layout.widgets.map((w) => w.type));
   const types = (Object.keys(WIDGET_META) as WidgetType[]).filter((t) => WIDGET_META[t].multiple || !used.has(t));
   const add = (t: WidgetType) => {
-    setLayout((l) => ({ ...l, widgets: addAtEnd(l.widgets, makeWidget(t, t === 'heading' ? { options: { title: '새 구역' } } : {})) }));
+    setLayout((l) => ({ ...l, widgets: addAtEnd(l.widgets, makeWidget(t, t === 'heading' ? { options: { title: 'New section' } } : {})) }));
     setOpen(false);
     setTimeout(() => document.querySelector('main')?.scrollTo({ top: 1e6, behavior: 'smooth' }), 50);
   };
   return (
     <div className="sticky top-3 z-40 mb-5 flex items-center gap-3 rounded-xl border border-accent/30 bg-surface/95 px-4 py-2.5 text-[12.5px] shadow-xl shadow-black/40 backdrop-blur">
-      <span className="font-semibold text-accent">화면 편집</span>
+      <span className="font-semibold text-accent">Edit layout</span>
       <span className="text-muted">누르고 끌어서 옮기기 · 다른 위젯 위에 놓으면 자리 바꾸기 · 오른쪽 아래 모서리로 크기 조절</span>
       <span className="relative ml-auto">
         <button type="button" onClick={() => setOpen(!open)} className="flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 font-medium text-on-accent">
-          <Icon name="plus" size={13} /> 위젯 추가
+          <Icon name="plus" size={13} /> Add widget
         </button>
         {open && (
           <div className="absolute top-full right-0 z-50 mt-2 w-[280px] rounded-xl border border-line bg-surface p-1.5 shadow-2xl shadow-black/60">
@@ -95,8 +95,8 @@ function EditBar() {
           </div>
         )}
       </span>
-      <button type="button" onClick={() => void useStore.getState().ask({ title: '기본 구성으로 되돌릴까요?', body: '위젯 배치와 크기가 처음 상태로 돌아가요.', ok: '되돌리기' }).then((y) => y && setLayout(() => defaultLayout()))} className="shrink-0 text-muted hover:text-ink">
-        기본값
+      <button type="button" onClick={() => void useStore.getState().ask({ title: '기본 구성으로 되돌릴까요?', body: '위젯 배치와 크기가 처음 상태로 돌아가요.', ok: 'Reset' }).then((y) => y && setLayout(() => defaultLayout()))} className="shrink-0 text-muted hover:text-ink">
+        Reset
       </button>
     </div>
   );
@@ -281,20 +281,20 @@ function Frame({
     <span className="ml-auto flex items-center gap-1" data-nodrag>
       {w.type === 'clock' && (
         <button type="button" onClick={() => update((x) => ({ ...x, options: { ...x.options, clockStyle: x.options?.clockStyle === 'digital' ? 'analog' : 'digital' } }))} className="rounded-md bg-surface-2 px-2 py-0.5 text-[11px] text-muted hover:text-ink">
-          {w.options?.clockStyle === 'digital' ? '디지털' : '아날로그'}
+          {w.options?.clockStyle === 'digital' ? 'Digital' : 'Analog'}
         </button>
       )}
       <span className="tabular rounded-md px-1.5 text-[10.5px] text-faint">
         {w.w}×{w.h}
       </span>
-      <button type="button" title="위젯 빼기" onClick={() => update(() => null)} className="rounded-md p-1 text-faint hover:bg-warn-soft hover:text-warn">
+      <button type="button" title="Remove widget" onClick={() => update(() => null)} className="rounded-md p-1 text-faint hover:bg-warn-soft hover:text-warn">
         <Icon name="close" size={13} />
       </button>
     </span>
   );
 
   const resizeHandle = edit && !lifted && w.type !== 'heading' && (
-    <div onPointerDown={onResizeStart} data-nodrag className="absolute right-1 bottom-1 z-10 flex h-5 w-5 cursor-nwse-resize items-end justify-end text-faint hover:text-accent" title="끌어서 크기 조절">
+    <div onPointerDown={onResizeStart} data-nodrag className="absolute right-1 bottom-1 z-10 flex h-5 w-5 cursor-nwse-resize items-end justify-end text-faint hover:text-accent" title="Drag to resize">
       <svg viewBox="0 0 10 10" width="10" height="10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
         <path d="M9 3L3 9M9 6.5L6.5 9" />
       </svg>
@@ -312,7 +312,7 @@ function Frame({
             <input
               value={w.options?.title ?? ''}
               onChange={(e) => update((x) => ({ ...x, options: { ...x.options, title: e.target.value } }))}
-              placeholder="구역 이름"
+              placeholder="Section name"
               className="w-[180px] rounded-md bg-surface-2 px-2 py-1 text-[12.5px] font-semibold outline-none focus:bg-hover"
             />
             <span className="h-px flex-1 bg-line" />

@@ -2,8 +2,9 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { DayView } from '@scheduler/core';
 import type { Item } from '@scheduler/core/pure';
-import { WEEK, dayInfo, dayOrder, parseD } from '../lib';
+import { WEEK, dayInfo, dayOrder, parseD, MONTH_LONG, WEEK_LONG } from '../lib';
 import { useTheme } from '../themes';
+import { RollNumber } from './Motion';
 
 /** 날짜 미리보기 카드를 띄울 위치 (기준 칸의 화면 좌표) */
 export interface PeekAnchor {
@@ -53,10 +54,10 @@ export function DayPeek({ anchor, view, today }: { anchor: PeekAnchor; view: Day
       <header className="flex items-baseline gap-2 border-b border-line/70 px-3.5 pb-2 pt-3">
         <span className={`tabular text-[20px] font-semibold leading-none ${isToday ? 'text-accent' : info.tone}`}>{d.getDate()}</span>
         <span className={`text-[12px] ${info.tone || 'text-muted'}`}>
-          {d.getMonth() + 1}월 · {WEEK[d.getDay()]}요일
+          {MONTH_LONG[d.getMonth()]} · {WEEK_LONG[d.getDay()]}
         </span>
         <span className="ml-auto flex gap-1">
-          {isToday && <span className="rounded bg-accent-soft px-1.5 py-px text-[10.5px] font-semibold text-accent">오늘</span>}
+          {isToday && <span className="rounded bg-accent-soft px-1.5 py-px text-[10.5px] font-semibold text-accent">Today</span>}
           {info.holiday && <span className="max-w-[120px] truncate rounded bg-sun/15 px-1.5 py-px text-[10.5px] font-medium text-sun">{info.holiday}</span>}
         </span>
       </header>
@@ -70,23 +71,23 @@ export function DayPeek({ anchor, view, today }: { anchor: PeekAnchor; view: Day
             ))}
           </ul>
         ) : (
-          !view?.headline && <p className="py-1 text-[12px] text-faint">비어 있는 날</p>
+          !view?.headline && <p className="py-1 text-[12px] text-faint">Nothing planned</p>
         )}
-        {items.length > MAX_ROWS && <div className="mt-1.5 pl-[22px] text-[11px] text-faint">외 {items.length - MAX_ROWS}개</div>}
+        {items.length > MAX_ROWS && <div className="mt-1.5 pl-[22px] text-[11px] text-faint">+{items.length - MAX_ROWS} more</div>}
       </div>
 
       <footer className="flex items-center gap-2 border-t border-line/70 px-3.5 py-2 text-[11px] text-faint">
         {tasks.length > 0 && (
           <span>
-            할 일 <span className="tabular text-muted">{done}/{tasks.length}</span>
+            Tasks <span className="tabular text-muted"><RollNumber value={done} />/<RollNumber value={tasks.length} /></span>
           </span>
         )}
         {events > 0 && (
           <span>
-            일정 <span className="tabular text-muted">{events}</span>
+            Events <span className="tabular text-muted"><RollNumber value={events} /></span>
           </span>
         )}
-        <span className="ml-auto">클릭해서 열기</span>
+        <span className="ml-auto">Click to open</span>
       </footer>
     </div>,
     document.body,
@@ -95,7 +96,7 @@ export function DayPeek({ anchor, view, today }: { anchor: PeekAnchor; view: Day
 
 function PeekRow({ item, overdue }: { item: Item; overdue: boolean }) {
   const Check = useTheme().TaskCheck;
-  const time = item.kind === 'allday' ? '종일' : (item.time?.start ?? '');
+  const time = item.kind === 'allday' ? 'All day' : (item.time?.start ?? '');
   const isTask = item.kind === 'task';
   return (
     <li className="flex items-center gap-2 text-[12.5px] leading-tight">

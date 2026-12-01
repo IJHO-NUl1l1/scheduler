@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import type { DayView, Item } from '@scheduler/core';
 import { useStore } from '../store';
-import { dayInfo, weekHeadTone, WEEK, addDaysStr, addMonths, dayOrder, fmtMonth, fmtShortDate, fmtTime, monthDays, parseD, statusFor, todayStr, useNow, weekStartOf } from '../lib';
+import { dayInfo, weekHeadTone, WEEK, addDaysStr, addMonths, dayOrder, fmtMonth, fmtShortDate, fmtTime, monthDays, parseD, statusFor, todayStr, useNow, weekStartOf, WEEK_LONG } from '../lib';
 import { PageBody, PageHeader } from '../components/Shell';
 import { QuickAdd } from '../components/QuickAdd';
-import { ItemRow } from '../components/ItemRow';
+import { ItemTree } from '../components/ItemRow';
 import { useDrag, useIsOver, useItemDrag } from '../drag';
 import { Card, Empty, Pager, Segmented } from '../components/ui';
 import { useTheme } from '../themes';
@@ -16,14 +16,14 @@ export function Calendar() {
 
   const header =
     calView === 'month' ? (
-      <Pager label={fmtMonth(month)} onPrev={() => go('calendar', { month: addMonths(month, -1) })} onNext={() => go('calendar', { month: addMonths(month, 1) })} onToday={() => go('calendar', { month: today.slice(0, 7) })} todayLabel="이번 달" />
+      <Pager label={fmtMonth(month)} onPrev={() => go('calendar', { month: addMonths(month, -1) })} onNext={() => go('calendar', { month: addMonths(month, 1) })} onToday={() => go('calendar', { month: today.slice(0, 7) })} todayLabel="This month" />
     ) : (
       <Pager
         label={`${fmtShortDate(weekStart)} – ${fmtShortDate(addDaysStr(weekStart, 6))}`}
         onPrev={() => go('calendar', { weekStart: addDaysStr(weekStart, -7) })}
         onNext={() => go('calendar', { weekStart: addDaysStr(weekStart, 7) })}
         onToday={() => go('calendar', { weekStart: weekStartOf(today) })}
-        todayLabel="이번 주"
+        todayLabel="This week"
       />
     );
 
@@ -35,8 +35,8 @@ export function Calendar() {
           <Segmented
             value={calView}
             options={[
-              ['month', '월'],
-              ['week', '주'],
+              ['month', 'Month'],
+              ['week', 'Week'],
             ]}
             onChange={(v) => go('calendar', { calView: v })}
           />
@@ -46,9 +46,9 @@ export function Calendar() {
         <div className="grid gap-5 px-6 py-5 2xl:grid-cols-[minmax(0,1fr)_300px]">
           {calView === 'month' ? <MonthGrid month={month} byDate={byDate} /> : <WeekColumns start={weekStart} byDate={byDate} />}
           <div className="space-y-4">
-            <Card title={`${fmtMonth((calView === 'month' ? month : weekStart).slice(0, 7))} 마감`}>
+            <Card title={`Due in ${fmtMonth((calView === 'month' ? month : weekStart).slice(0, 7))}`}>
               {monthSummary?.dueThisMonth.length ? (
-                monthSummary.dueThisMonth.map((i) => <ItemRow key={i.ref} item={i} showDue compact actions={[]} />)
+                <ItemTree items={monthSummary.dueThisMonth} rowProps={{ showDue: true, compact: true, actions: [] }} />
               ) : (
                 <Empty>마감이 정해진 남은 할 일이 없어요.</Empty>
               )}
@@ -123,7 +123,7 @@ function DayCell({ date, view, inMonth }: { date: string; view?: DayView; inMont
           <span className="relative">{d.getDate()}</span>
         </button>
         {info.holiday && <span className="truncate text-[10.5px] font-medium text-sun">{info.holiday}</span>}
-        <button type="button" onClick={() => setAdding(true)} className="ml-auto hidden rounded px-1.5 text-[14px] leading-none text-faint group-hover:block hover:bg-hover hover:text-ink" title="이 날 추가">
+        <button type="button" onClick={() => setAdding(true)} className="ml-auto hidden rounded px-1.5 text-[14px] leading-none text-faint group-hover:block hover:bg-hover hover:text-ink" title="Add to this day">
           +
         </button>
       </div>
@@ -133,14 +133,14 @@ function DayCell({ date, view, inMonth }: { date: string; view?: DayView; inMont
       ))}
       {items.length > max && (
         <button type="button" onClick={() => go('day', { day: date })} className="px-1.5 text-left text-[11px] text-muted hover:text-ink">
-          +{items.length - max}개 더
+          +{items.length - max} more
         </button>
       )}
       {adding && (
         <div className="absolute top-1 right-1 left-1 z-30">
-          <QuickAdd defaultDate={date} autoFocus onDone={() => setAdding(false)} placeholder={`${fmtShortDate(date, today)} 추가`} />
+          <QuickAdd defaultDate={date} autoFocus onDone={() => setAdding(false)} placeholder={`Add to ${fmtShortDate(date, today)}`} />
           <button type="button" onClick={() => setAdding(false)} className="mt-1 w-full rounded bg-surface-2 py-0.5 text-[11px] text-muted">
-            닫기
+            Close
           </button>
         </div>
       )}
@@ -192,7 +192,7 @@ function WeekColumn({ date, view }: { date: string; view?: DayView }) {
   return (
     <div {...props} className={`flex min-h-[420px] flex-col rounded-xl border border-line/60 p-2 ${over ? 'bg-accent-soft ring-2 ring-accent' : date === today ? 'bg-surface-2' : 'bg-surface'}`}>
       <button type="button" onClick={() => go('day', { day: date })} className="mb-1 rounded-lg px-1.5 py-1 text-left hover:bg-hover">
-        <div className={`text-[11px] ${date === today ? 'text-accent' : info.tone || 'text-faint'}`}>{WEEK[d.getDay()]}요일</div>
+        <div className={`text-[11px] ${date === today ? 'text-accent' : info.tone || 'text-faint'}`}>{WEEK_LONG[d.getDay()]}</div>
         <div className={`tabular text-[18px] font-semibold ${date === today ? 'text-accent' : info.tone}`}>{d.getDate()}</div>
         {info.holiday && <div className="truncate text-[11px] font-medium text-sun">{info.holiday}</div>}
         {view?.headline && <div className="mt-0.5 line-clamp-2 text-[12px] text-ink">{view.headline}</div>}
@@ -202,7 +202,7 @@ function WeekColumn({ date, view }: { date: string; view?: DayView }) {
           <Chip key={i.ref} item={i} date={date} />
         ))}
       </div>
-      <QuickAdd defaultDate={date} className="mt-2" placeholder="추가" />
+      <QuickAdd defaultDate={date} className="mt-2" placeholder="Add" />
     </div>
   );
 }

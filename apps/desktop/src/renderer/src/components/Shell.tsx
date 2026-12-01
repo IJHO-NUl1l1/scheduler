@@ -4,16 +4,17 @@ import { WeatherBlock } from './WeatherView';
 import { useTheme } from '../themes';
 import { FONTS } from '@shared/themes';
 import { useStore, type Tab } from '../store';
-import { WEEK, dayInfo, parseD, todayStr, useNow } from '../lib';
+import { WEEK, dayInfo, parseD, todayStr, useNow, MONTH, MONTH_LONG, WEEK_LONG } from '../lib';
 import { Icon, type IconName } from './ui';
 import { QuickAdd } from './QuickAdd';
+import { RollNumber } from './Motion';
 
 const NAV: { tab: Tab; label: string; icon: IconName }[] = [
-  { tab: 'dashboard', label: '대시보드', icon: 'dashboard' },
-  { tab: 'day', label: '오늘', icon: 'day' },
-  { tab: 'calendar', label: '캘린더', icon: 'calendar' },
-  { tab: 'goals', label: '목표', icon: 'goals' },
-  { tab: 'inbox', label: '인박스', icon: 'inbox' },
+  { tab: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
+  { tab: 'day', label: 'Daily', icon: 'day' },
+  { tab: 'calendar', label: 'Calendar', icon: 'calendar' },
+  { tab: 'goals', label: 'Goals', icon: 'goals' },
+  { tab: 'inbox', label: 'Backlog', icon: 'inbox' },
 ];
 
 /**
@@ -44,7 +45,7 @@ function DayArc({ now, start, end }: { now: Date; start: string; end: string }) 
       </svg>
       <div className="tabular mt-1 flex justify-between text-[10px] text-faint">
         <span>{start}</span>
-        <span>{outside ? (m < s ? '시작 전' : '근무 끝') : `${Math.floor(left / 60)}시간 ${left % 60}분 남음`}</span>
+        <span>{outside ? (m < s ? 'Not started' : 'Day done') : `${Math.floor(left / 60)}h ${left % 60}m left`}</span>
         <span>{end}</span>
       </div>
     </div>
@@ -60,8 +61,11 @@ export function Sidebar() {
   const clockStyle = prefs?.clockStyle ?? 'digital';
   const { SidebarOrnament: Ornament, SidebarFeature: Feature } = useTheme();
 
+  const shown = useStore((s) => s.sidebarOpen);
   return (
-    <nav className="relative flex w-[220px] shrink-0 flex-col overflow-y-auto border-r border-line bg-sidebar px-4 py-5">
+    // 접기/펼치기: 바깥 틀의 폭만 220 ↔ 0으로 부드럽게 바꾸고 안쪽은 폭을 유지 (내용이 찌그러지지 않게)
+    <div className={`sidebar-wrap shrink-0 overflow-hidden ${shown ? 'w-[220px]' : 'w-0'}`} aria-hidden={!shown} inert={!shown}>
+    <nav className="relative flex h-full w-[220px] shrink-0 flex-col overflow-y-auto border-r border-line bg-sidebar px-4 py-5">
       {Ornament && <Ornament />}
       {/* 날씨 */}
       <div className="rounded-xl border border-line bg-surface px-3 py-3">
@@ -69,26 +73,26 @@ export function Sidebar() {
       </div>
 
       {/* 시계 (누르면 모양 바꾸기) */}
-      <button type="button" title="눌러서 시계 모양 바꾸기" onClick={() => void setPrefs({ clockStyle: clockStyle === 'digital' ? 'analog' : 'digital' })} className="mt-3 block w-full">
+      <button type="button" title="Click to switch clock style" onClick={() => void setPrefs({ clockStyle: clockStyle === 'digital' ? 'analog' : 'digital' })} className="mt-3 block w-full">
         <Clock style={clockStyle} size={112} />
       </button>
 
       <div className="mt-4 px-1">
         <div className="flex items-baseline gap-2">
           <span className="text-[15px] font-semibold">
-            {now.getMonth() + 1}월 {now.getDate()}일
+            {MONTH_LONG[now.getMonth()]} {now.getDate()}
           </span>
-          <span className="text-[13px] text-muted">{WEEK[now.getDay()]}요일</span>
+          <span className="text-[13px] text-muted">{WEEK_LONG[now.getDay()]}</span>
         </div>
         {dayInfo(todayStr()).holiday && <div className="mt-1 text-[12px] font-medium text-sun">{dayInfo(todayStr()).holiday}</div>}
         <DayArc now={now} start={app?.dayStart ?? '08:00'} end={app?.dayEnd ?? '19:00'} />
         {p && (
           <div className="tabular mt-2 flex gap-3 text-[10.5px] text-faint">
             <span>
-              이번 달 <span className="text-muted">{Math.round(p.month * 100)}%</span>
+              Month <span className="text-muted"><RollNumber value={Math.round(p.month * 100)} />%</span>
             </span>
             <span>
-              올해 <span className="text-muted">{Math.round(p.year * 100)}%</span>
+              Year <span className="text-muted"><RollNumber value={Math.round(p.year * 100)} />%</span>
             </span>
           </div>
         )}
@@ -107,7 +111,7 @@ export function Sidebar() {
               {active && <span className="absolute top-1/2 left-0 h-4 w-[2px] -translate-y-1/2 rounded-full bg-accent" />}
               <Icon name={n.icon} size={15} className={active ? 'text-ink' : 'text-faint'} />
               {n.label}
-              {!!counts[n.tab] && <span className="tabular ml-auto text-[11px] text-faint">{counts[n.tab]}</span>}
+              {!!counts[n.tab] && <RollNumber value={counts[n.tab]!} className="tabular ml-auto text-[11px] text-faint" />}
             </button>
           );
         })}
@@ -127,13 +131,14 @@ export function Sidebar() {
         </button>
         <button type="button" onClick={() => setSettingsOpen(true)} className="flex w-full items-center gap-3 rounded-md py-2 pr-2 pl-3 text-[13px] text-muted hover:text-ink">
           <Icon name="settings" size={15} className="text-faint" />
-          설정
+          Settings
           <span className="ml-auto max-w-[80px] truncate text-[10.5px] text-faint" title={app?.vault ?? ''}>
             {app?.vault?.split(/[\\/]/).pop()}
           </span>
         </button>
       </div>
     </nav>
+    </div>
   );
 }
 
@@ -147,13 +152,13 @@ export function SettingsDialog() {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim" onClick={() => setSettingsOpen(false)}>
       <div className="w-[440px] rounded-2xl border border-line bg-surface shadow-2xl shadow-black/60" onClick={(e) => e.stopPropagation()}>
         <header className="flex items-center border-b border-line px-5 py-3.5">
-          <h2 className="text-[14px] font-semibold">설정</h2>
+          <h2 className="text-[14px] font-semibold">Settings</h2>
           <button type="button" onClick={() => setSettingsOpen(false)} className="ml-auto text-faint hover:text-ink" aria-label="닫기">
             <Icon name="close" size={15} />
           </button>
         </header>
         <div className="max-h-[72vh] space-y-5 overflow-y-auto px-5 py-5">
-          <SettingRow label="시계">
+          <SettingRow label="Clock">
             <div className="flex gap-2">
               {(['digital', 'analog'] as const).map((st) => (
                 <button
@@ -165,12 +170,12 @@ export function SettingsDialog() {
                   <div className="pointer-events-none flex h-[84px] w-full items-center justify-center">
                     <Clock style={st} size={80} />
                   </div>
-                  <span className="text-[12px]">{st === 'digital' ? '디지털' : '아날로그'}</span>
+                  <span className="text-[12px]">{st === 'digital' ? 'Digital' : 'Analog'}</span>
                 </button>
               ))}
             </div>
           </SettingRow>
-          <SettingRow label="테마">
+          <SettingRow label="Theme">
             <button
               type="button"
               role="switch"
@@ -179,7 +184,7 @@ export function SettingsDialog() {
               className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left ${prefs.theme === 'christmas' ? 'border-accent bg-accent-soft' : 'border-line hover:bg-hover'}`}
             >
               <span className="flex-1">
-                <span className="block text-[13px]">크리스마스 테마</span>
+                <span className="block text-[13px]">Christmas</span>
                 <span className="block text-[11px] text-faint">끄면 기본 테마. 색·배경·장식이 통째로 바뀌어요</span>
               </span>
               <span className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${prefs.theme === 'christmas' ? 'bg-accent' : 'bg-surface-2'}`}>
@@ -187,7 +192,7 @@ export function SettingsDialog() {
               </span>
             </button>
           </SettingRow>
-          <SettingRow label="글꼴">
+          <SettingRow label="Font">
             <div className="space-y-1.5">
               {FONTS.map((f) => {
                 const on = prefs.font === f.id;
@@ -203,7 +208,7 @@ export function SettingsDialog() {
                         {f.name}
                       </span>
                       <span className="block truncate text-[12px] text-muted" style={{ fontFamily: f.family }}>
-                        오늘 할 일 3개 · 12월 25일 14:00
+                        Todo list · 오늘 할 일 3개 · Dec 25 14:00
                       </span>
                     </span>
                     {f.tag && <span className={`shrink-0 rounded-md border px-1.5 py-px text-[10.5px] ${on ? 'border-accent/60 text-accent' : 'border-line text-faint'}`}>{f.tag}</span>}
@@ -212,7 +217,7 @@ export function SettingsDialog() {
               })}
             </div>
           </SettingRow>
-          <SettingRow label="날씨 지역">
+          <SettingRow label="Weather location">
             <div className="flex gap-2">
               <input
                 value={city}
@@ -222,27 +227,27 @@ export function SettingsDialog() {
                 className="flex-1 rounded-lg bg-surface-2 px-3 py-1.5 text-[13px] outline-none focus:bg-hover"
               />
               <button type="button" onClick={() => void setPrefs({ weatherCity: city })} className="rounded-lg bg-surface-2 px-3 text-[12px] text-muted hover:text-ink">
-                적용
+                Apply
               </button>
             </div>
             <p className="mt-1 text-[11px] text-faint">날씨는 Open-Meteo에서 받아와요. 보내는 정보는 지역 좌표뿐이에요.</p>
           </SettingRow>
-          <SettingRow label="근무 시간 (타임라인·하루 호·빈 시간 계산)">
+          <SettingRow label="Working hours">
             <div className="flex items-center gap-2">
               <input type="time" value={prefs.dayStart} onChange={(e) => e.target.value && void setPrefs({ dayStart: e.target.value })} className="rounded-lg bg-surface-2 px-2.5 py-1.5 text-[13px] outline-none" />
               <span className="text-faint">–</span>
               <input type="time" value={prefs.dayEnd} onChange={(e) => e.target.value && void setPrefs({ dayEnd: e.target.value })} className="rounded-lg bg-surface-2 px-2.5 py-1.5 text-[13px] outline-none" />
             </div>
           </SettingRow>
-          <SettingRow label="시간 알림">
+          <SettingRow label="Time alerts">
             <div className="flex items-center gap-2">
               <span className="flex-1 text-[12px] text-muted">시작 전·시작·종료 때 화면 오른쪽 아래에 떠요</span>
               <button type="button" onClick={() => void window.planner.previewAlert()} className="shrink-0 rounded-lg bg-surface-2 px-3 py-1.5 text-[12px] text-muted hover:text-ink">
-                미리보기
+                Preview
               </button>
             </div>
           </SettingRow>
-          <SettingRow label="볼트 폴더">
+          <SettingRow label="Vault folder">
             <div className="flex items-center gap-2">
               <span className="min-w-0 flex-1 truncate text-[12px] text-muted" title={app?.vault ?? ''}>
                 {app?.vault}
@@ -256,7 +261,7 @@ export function SettingsDialog() {
                 }
                 className="shrink-0 rounded-lg bg-surface-2 px-3 py-1.5 text-[12px] text-muted hover:text-ink"
               >
-                바꾸기
+                Change
               </button>
             </div>
           </SettingRow>
@@ -291,9 +296,10 @@ export function PageHeader({ title, sub, right, addDate, addPlaceholder }: { tit
     <header className="relative z-20 shrink-0 overflow-hidden border-b border-line bg-bg px-8 pt-4 pb-4">
       {Decor && <Decor />}
       <div className="relative flex items-end gap-4">
+        <SidebarToggle />
         <div className="min-w-0 flex-1">
           <div className="eyebrow">
-            {d.getFullYear()} · {d.getMonth() + 1}월 {d.getDate()}일 {WEEK[d.getDay()]}요일
+            {WEEK_LONG[d.getDay()]}, {MONTH_LONG[d.getMonth()]} {d.getDate()}, {d.getFullYear()}
             {holiday && <span className="ml-2 text-sun">{holiday}</span>}
           </div>
           <div className="mt-1.5 text-[18px] font-semibold tracking-tight">{title}</div>
@@ -303,6 +309,23 @@ export function PageHeader({ title, sub, right, addDate, addPlaceholder }: { tit
         <QuickAdd defaultDate={addDate === undefined ? today : addDate} placeholder={addPlaceholder} className="w-[360px] shrink-0" />
       </div>
     </header>
+  );
+}
+
+/** 머리줄 왼쪽 사이드바 접기/펼치기 버튼 (단축키 Ctrl+B는 App에서) */
+function SidebarToggle() {
+  const open = useStore((s) => s.sidebarOpen);
+  const set = useStore((s) => s.setSidebarOpen);
+  return (
+    <button
+      type="button"
+      onClick={() => set(!open)}
+      title={`${open ? 'Hide' : 'Show'} sidebar (Ctrl+B)`}
+      aria-label={open ? 'Hide sidebar' : 'Show sidebar'}
+      className="-ml-3 mb-0.5 shrink-0 self-center rounded-md p-1.5 text-faint hover:bg-hover hover:text-ink"
+    >
+      <Icon name="sidebar" size={17} />
+    </button>
   );
 }
 
@@ -332,7 +355,7 @@ export function ConfirmDialog() {
         {req.body && <p className="mt-1.5 text-[13px] leading-relaxed text-muted">{req.body}</p>}
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" onClick={() => answer(false)} className="rounded-lg px-3.5 py-1.5 text-[13px] text-muted hover:bg-hover hover:text-ink">
-            {req.cancel ?? '취소'}
+            {req.cancel ?? 'Cancel'}
           </button>
           <button
             type="button"
@@ -340,7 +363,7 @@ export function ConfirmDialog() {
             onClick={() => answer(true)}
             className={`rounded-lg px-3.5 py-1.5 text-[13px] font-semibold ${req.danger ? 'bg-warn text-on-accent hover:brightness-110' : 'bg-accent text-on-accent hover:brightness-110'}`}
           >
-            {req.ok ?? '확인'}
+            {req.ok ?? 'OK'}
           </button>
         </div>
       </div>
@@ -362,7 +385,7 @@ export function Toasts() {
           <span className="truncate">{t.message}</span>
           {t.undoId && (
             <button type="button" onClick={() => void undo(t.undoId!)} className="shrink-0 font-semibold text-accent hover:underline">
-              되돌리기
+              Undo
             </button>
           )}
           <button type="button" onClick={() => dismiss(t.id)} className="shrink-0 text-faint hover:text-ink" aria-label="닫기">

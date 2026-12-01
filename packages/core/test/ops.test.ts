@@ -101,6 +101,80 @@ describe('줄 단위 수정', () => {
     expect(await ctx.read(DAY)).toBe(DAILY);
   });
 
+  it('부모를 완료하면 하위 할 일도 완료, 하위를 취소하면 부모도 취소', async () => {
+    const D = 'Daily/2026-11-24.md';
+    const SRC = [
+      '## 할 일',
+      '- [ ] 부모 🆔 p00001',
+      '  - [ ] 자식1 🆔 c00001',
+      '  - [x] 자식2 🆔 c00002 ✅ 2026-11-20',
+      '    - [ ] 손자 🆔 g00001',
+      '- [ ] 다른 일 🆔 o00001',
+      '',
+    ].join('\n');
+    ctx = await makeVault({ [D]: SRC });
+    await completeTask(ctx.vault, 'p00001', '2026-11-24');
+    const after = await ctx.read(D);
+    expect(after).toContain('- [x] 부모 🆔 p00001 ✅ 2026-11-24');
+    expect(after).toContain('  - [x] 자식1 🆔 c00001 ✅ 2026-11-24');
+    expect(after).toContain('  - [x] 자식2 🆔 c00002 ✅ 2026-11-20'); // 이미 끝난 건 날짜 그대로
+    expect(after).toContain('    - [x] 손자 🆔 g00001 ✅ 2026-11-24');
+    expect(after).toContain('- [ ] 다른 일 🆔 o00001'); // 형제는 그대로
+    await completeTask(ctx.vault, 'g00001', '2026-11-24', false);
+    const back = await ctx.read(D);
+    const backLines = back.split('\n');
+    expect(backLines).toContain('    - [ ] 손자 🆔 g00001');
+    expect(backLines).toContain('  - [ ] 자식2 🆔 c00002');
+    expect(backLines).toContain('- [ ] 부모 🆔 p00001');
+    expect(back).toContain('  - [x] 자식1 🆔 c00001 ✅ 2026-11-24'); // 다른 가지는 그대로
+  });
+
+  it('부모를 완료 취소하면 하위 할 일도 모두 완료 취소', async () => {
+    const D = 'Daily/2026-11-24.md';
+    const SRC = [
+      '## 할 일',
+      '- [x] 부모 🆔 p00001 ✅ 2026-11-24',
+      '  - [x] 자식1 🆔 c00001 ✅ 2026-11-24',
+      '    - [x] 손자 🆔 g00001 ✅ 2026-11-24',
+      '  - 메모',
+      '',
+    ].join('\n');
+    ctx = await makeVault({ [D]: SRC });
+    await completeTask(ctx.vault, 'p00001', '2026-11-24', false);
+    const lines = (await ctx.read(D)).split('\n');
+    expect(lines).toContain('- [ ] 부모 🆔 p00001');
+    expect(lines).toContain('  - [ ] 자식1 🆔 c00001');
+    expect(lines).toContain('    - [ ] 손자 🆔 g00001');
+    expect(lines).toContain('  - 메모');
+  });
+
+  it('하위 할 일을 모두 끝내면 부모도 자동 완료 (조부모까지)', async () => {
+    const D = 'Daily/2026-11-24.md';
+    const SRC = [
+      '## 할 일',
+      '- [ ] 조부모 🆔 r00001',
+      '  - [ ] 부모 🆔 p00001',
+      '    - [x] 자식1 🆔 c00001 ✅ 2026-11-20',
+      '    - [ ] 자식2 🆔 c00002',
+      '    - 메모는 세지 않음',
+      '- [ ] 다른 일 🆔 o00001',
+      '',
+    ].join('\n');
+    ctx = await makeVault({ [D]: SRC });
+    await completeTask(ctx.vault, 'c00002', '2026-11-24');
+    const after = await ctx.read(D);
+    expect(after).toContain('  - [x] 부모 🆔 p00001 ✅ 2026-11-24');
+    expect(after).toContain('- [x] 조부모 🆔 r00001 ✅ 2026-11-24');
+    expect(after).toContain('    - [x] 자식1 🆔 c00001 ✅ 2026-11-20');
+    expect(after).toContain('- [ ] 다른 일 🆔 o00001');
+    // 하나라도 다시 빠지면 부모·조부모도 완료 취소
+    await completeTask(ctx.vault, 'c00001', '2026-11-24', false);
+    const lines = (await ctx.read(D)).split('\n');
+    expect(lines).toContain('  - [ ] 부모 🆔 p00001');
+    expect(lines).toContain('- [ ] 조부모 🆔 r00001');
+    expect(lines).toContain('    - [x] 자식2 🆔 c00002 ✅ 2026-11-24');
+  });
+
   it('ID 없는 항목은 수정할 때 ID가 붙는다', async () => {
     ctx = await makeVault({ [DAY]: DAILY });
     const item = await completeTask(ctx.vault, `${DAY}#L10`, '2026-11-24');

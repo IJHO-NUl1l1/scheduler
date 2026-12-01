@@ -88,6 +88,19 @@ export function App() {
     document.documentElement.dataset['period'] = period;
   }, [period]);
 
+  // Ctrl+B: 사이드바 접기/펼치기 (입력 중에도 동작. 글자 입력에는 Ctrl+B 기능이 없다)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        const s = useStore.getState();
+        s.setSidebarOpen(!s.sidebarOpen);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   if (!app) return null;
   if (!app.vault) return <Welcome />;
   const external = Date.now() - lastExternalAt < 7000;
@@ -135,7 +148,7 @@ function Welcome() {
           }
           className="mt-6 rounded-lg bg-accent px-5 py-2 text-[14px] font-medium text-on-accent"
         >
-          볼트 폴더 선택
+          Choose vault folder
         </button>
       </div>
     </div>

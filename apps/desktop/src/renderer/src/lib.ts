@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import { holidaysOn, timeStatus, type Item, type TimeStatus } from '@scheduler/core/pure';
 
-/** 한 주는 일요일부터 */
-export const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+/** 한 주는 일요일부터. 화면 표시는 영어 (사용자 데이터·문장만 한국어) */
+export const WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+export const WEEK_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+export const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const MONTH_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 export type Period = 'morning' | 'day' | 'evening' | 'night';
 
@@ -73,29 +76,29 @@ export function useNow(intervalMs = 30_000): Date {
 }
 
 export function fmtTime(i: Pick<Item, 'time' | 'kind'>): string {
-  if (i.kind === 'allday') return '종일';
+  if (i.kind === 'allday') return 'All day';
   if (!i.time) return '';
   return i.time.end ? `${i.time.start}–${i.time.end}` : i.time.start;
 }
 
 export function fmtShortDate(date: string, today?: string): string {
   if (today) {
-    if (date === today) return '오늘';
-    if (date === addDaysStr(today, 1)) return '내일';
-    if (date === addDaysStr(today, -1)) return '어제';
+    if (date === today) return 'Today';
+    if (date === addDaysStr(today, 1)) return 'Tomorrow';
+    if (date === addDaysStr(today, -1)) return 'Yesterday';
   }
   const d = parseD(date);
-  return `${d.getMonth() + 1}/${d.getDate()}(${WEEK[d.getDay()]})`;
+  return `${WEEK[d.getDay()]}, ${MONTH[d.getMonth()]} ${d.getDate()}`;
 }
 
 export function fmtLongDate(date: string): string {
   const d = parseD(date);
-  return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${WEEK[d.getDay()]}요일`;
+  return `${WEEK_LONG[d.getDay()]}, ${MONTH_LONG[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
 }
 
 export function fmtMonth(month: string): string {
   const [y, m] = month.split('-');
-  return `${y}년 ${Number(m)}월`;
+  return `${MONTH_LONG[Number(m) - 1]} ${y}`;
 }
 
 export function daysBetween(a: string, b: string): number {
@@ -127,8 +130,11 @@ export function dayOrder(items: Item[]): Item[] {
 }
 
 /** 한국 달력 기준: 공휴일 이름과 글자색 (일·공휴일 빨강, 토 파랑) */
+/** 화면에 영어로 보여 줄 공휴일 이름 (core 데이터는 한국어 그대로: MCP·md와 같이 쓴다) */
+const HOLIDAY_EN: Record<string, string> = { 성탄절: 'Christmas' };
+
 export function dayInfo(date: string): { holiday: string | null; tone: string } {
-  const names = holidaysOn(date).map((h) => h.name);
+  const names = holidaysOn(date).map((h) => HOLIDAY_EN[h.name] ?? h.name);
   const dow = parseD(date).getDay();
   const tone = names.length || dow === 0 ? 'text-sun' : dow === 6 ? 'text-sat' : '';
   return { holiday: names.length ? names.join(' · ') : null, tone };
@@ -138,9 +144,9 @@ export function dayInfo(date: string): { holiday: string | null; tone: string } 
 export const weekHeadTone = (i: number) => (i === 0 ? 'text-sun' : i === 6 ? 'text-sat' : 'text-faint');
 
 export const PRIORITY_LABEL: Record<string, string> = {
-  highest: '최상',
-  high: '높음',
-  medium: '중간',
-  low: '낮음',
-  lowest: '최하',
+  highest: 'Highest',
+  high: 'High',
+  medium: 'Medium',
+  low: 'Low',
+  lowest: 'Lowest',
 };

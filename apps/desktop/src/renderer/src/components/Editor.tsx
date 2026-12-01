@@ -49,9 +49,9 @@ export function Editor() {
   return (
     <aside className="absolute top-0 right-0 bottom-0 z-40 flex w-[360px] flex-col border-l border-line bg-surface shadow-2xl shadow-black/50">
       <header className="flex items-center gap-2 border-b border-line px-4 py-3">
-        <span className="text-[13px] font-semibold">{isGoal ? '목표 편집' : '항목 편집'}</span>
+        <span className="text-[13px] font-semibold">{isGoal ? 'Edit goal' : 'Edit item'}</span>
         <span className="text-[11px] text-faint">{where ? fmtShortDate(where, today) : item.file.replace(/\.md$/, '')}</span>
-        <IconButton icon="close" title="닫기 (Esc)" onClick={() => edit(null)} className="ml-auto" />
+        <IconButton icon="close" title="Close (Esc)" onClick={() => edit(null)} className="ml-auto" />
       </header>
 
       <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4">
@@ -70,13 +70,13 @@ export function Editor() {
         />
 
         {!isGoal && (
-          <Field label="종류">
+          <Field label="Type">
             <Segmented
               value={item.kind === 'note' ? 'task' : item.kind}
               options={[
-                ['task', '할 일'],
-                ['event', '일정'],
-                ['allday', '종일'],
+                ['task', 'Task'],
+                ['event', 'Event'],
+                ['allday', 'All day'],
               ]}
               onChange={(k) => k !== item.kind && void op('setKind', ref, k)}
             />
@@ -85,20 +85,20 @@ export function Editor() {
         )}
 
         {item.kind === 'task' && (
-          <Field label="상태">
+          <Field label="Status">
             <button
               type="button"
               onClick={() => void op('complete', ref, !item.done)}
               className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-[13px] ${item.done ? 'bg-ok-soft text-ok' : 'bg-surface-2 text-ink hover:bg-hover'}`}
             >
               <Icon name="check" size={14} />
-              {item.done ? `완료됨${item.doneDate ? ` · ${fmtShortDate(item.doneDate, today)}` : ''}` : '완료로 표시'}
+              {item.done ? `Done${item.doneDate ? ` · ${fmtShortDate(item.doneDate, today)}` : ''}` : 'Mark as done'}
             </button>
           </Field>
         )}
 
         {!isGoal && (
-          <Field label="날짜">
+          <Field label="Date">
             <div className="flex flex-wrap items-center gap-1.5">
               <input
                 type="date"
@@ -106,27 +106,27 @@ export function Editor() {
                 onChange={(e) => e.target.value && e.target.value !== where && void op('move', ref, e.target.value)}
                 className="rounded-lg bg-surface-2 px-2.5 py-1.5 text-[13px] outline-none"
               />
-              <Pill active={where === today} onClick={() => void op('move', ref, today)}>오늘</Pill>
-              <Pill active={where === addDaysStr(today, 1)} onClick={() => void op('move', ref, addDaysStr(today, 1))}>내일</Pill>
-              <Pill active={where === null && item.file === 'Inbox.md'} onClick={() => void op('move', ref, null)}>인박스</Pill>
+              <Pill active={where === today} onClick={() => void op('move', ref, today)}>Today</Pill>
+              <Pill active={where === addDaysStr(today, 1)} onClick={() => void op('move', ref, addDaysStr(today, 1))}>Tomorrow</Pill>
+              <Pill active={where === null && item.file === 'Inbox.md'} onClick={() => void op('move', ref, null)}>Backlog</Pill>
             </div>
           </Field>
         )}
 
         {!isGoal && item.kind !== 'allday' && (
-          <Field label="시간">
+          <Field label="Time">
             <div className="flex items-center gap-1.5">
               <input type="time" step={900} value={start} onChange={(e) => setStart(e.target.value)} onBlur={() => saveTime(start, end)} className="rounded-lg bg-surface-2 px-2.5 py-1.5 text-[13px] outline-none" />
               <span className="text-faint">–</span>
               <input type="time" step={900} value={end} onChange={(e) => setEnd(e.target.value)} onBlur={() => saveTime(start, end)} className="rounded-lg bg-surface-2 px-2.5 py-1.5 text-[13px] outline-none" />
-              {item.time && <Pill onClick={() => void op('setTime', ref)}>시간 빼기</Pill>}
+              {item.time && <Pill onClick={() => void op('setTime', ref)}>Clear time</Pill>}
             </div>
             {end && start && end <= start && <p className="mt-1 text-[11px] text-warn">끝 시간이 시작보다 빨라요</p>}
           </Field>
         )}
 
         {item.kind === 'task' && (
-          <Field label="마감">
+          <Field label="Due">
             <div className="flex items-center gap-1.5">
               <input
                 type="date"
@@ -134,21 +134,21 @@ export function Editor() {
                 onChange={(e) => void op('update', ref, { due: e.target.value || null })}
                 className="rounded-lg bg-surface-2 px-2.5 py-1.5 text-[13px] outline-none"
               />
-              {item.due && <Pill onClick={() => void op('update', ref, { due: null })}>지우기</Pill>}
+              {item.due && <Pill onClick={() => void op('update', ref, { due: null })}>Clear</Pill>}
             </div>
           </Field>
         )}
 
         {item.kind === 'task' && (
-          <Field label="우선순위">
+          <Field label="Priority">
             <Segmented<Priority | 'none'>
               value={item.priority ?? 'none'}
               options={[
-                ['none', '없음'],
-                ['low', '낮음'],
-                ['medium', '중간'],
-                ['high', '높음'],
-                ['highest', '최상'],
+                ['none', 'None'],
+                ['low', 'Low'],
+                ['medium', 'Medium'],
+                ['high', 'High'],
+                ['highest', 'Highest'],
               ]}
               onChange={(p) => void op('update', ref, { priority: p === 'none' ? null : p })}
             />
@@ -156,7 +156,7 @@ export function Editor() {
         )}
 
         {item.kind === 'task' && !isGoal && (
-          <Field label="하위 할 일 추가">
+          <Field label="Add subtask">
             <input
               value={sub}
               onChange={(e) => setSub(e.target.value)}
@@ -166,7 +166,7 @@ export function Editor() {
                   setSub('');
                 }
               }}
-              placeholder="입력 후 Enter"
+              placeholder="Type and press Enter"
               className="w-full rounded-lg bg-surface-2 px-3 py-1.5 text-[13px] outline-none placeholder:text-faint focus:bg-hover"
             />
           </Field>
@@ -179,7 +179,7 @@ export function Editor() {
           onClick={() => void op('remove', ref)}
           className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] text-warn hover:bg-warn-soft"
         >
-          <Icon name="trash" size={14} /> 삭제
+          <Icon name="trash" size={14} /> Delete
         </button>
         <span className="ml-auto text-[11px] text-faint">바꾸면 바로 저장 · 되돌리기 가능</span>
       </footer>

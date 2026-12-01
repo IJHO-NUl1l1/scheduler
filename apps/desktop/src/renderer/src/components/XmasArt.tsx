@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { MONTH_LONG } from '../lib';
 
 /**
  * 크리스마스 테마의 그림 조각들: 호랑가시, 리본(위젯 모서리), 눈 덮인 가장자리, 눈밭,
@@ -204,7 +205,7 @@ function Banner({ month }: { month: string }) {
   return (
     <div className="pointer-events-none absolute top-[30px] left-1/2 z-[4] flex -translate-x-1/2 items-center gap-3 text-[#efe4d2]" style={{ fontFamily: "'Gowun Batang', serif" }}>
       <span className="h-px w-10 bg-gradient-to-l from-gold/50 to-transparent" />
-      <span className="text-[17px] font-semibold">{m}월</span>
+      <span className="text-[17px] font-semibold">{MONTH_LONG[m - 1]}</span>
       <span className="h-px w-10 bg-gradient-to-r from-gold/50 to-transparent" />
     </div>
   );

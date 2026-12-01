@@ -1,13 +1,20 @@
 import { useTheme } from '../themes';
-import type { ReactNode, SVGProps } from 'react';
+import { useId, type ReactNode, type SVGProps } from 'react';
+import { useMounted } from './Motion';
 
 const ICONS = {
-  dashboard: 'M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z',
-  day: 'M12 3v2M12 19v2M5 12H3M21 12h-2M6.3 6.3 4.9 4.9M19.1 19.1l-1.4-1.4M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
-  calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
-  goals: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2z',
-  inbox: 'M4 13l2.5-8h11L20 13v6H4zM4 13h5l1 2h4l1-2h5',
-  chat: 'M5 5h14v10H9l-4 4z',
+  // 대시보드: 크기가 다른 네 칸 (위젯 격자)
+  dashboard:
+    'M5.5 4h3.5A1.5 1.5 0 0 1 10.5 5.5v5A1.5 1.5 0 0 1 9 12H5.5A1.5 1.5 0 0 1 4 10.5v-5A1.5 1.5 0 0 1 5.5 4zM15 4h3.5A1.5 1.5 0 0 1 20 5.5v1.5A1.5 1.5 0 0 1 18.5 8.5H15A1.5 1.5 0 0 1 13.5 7V5.5A1.5 1.5 0 0 1 15 4zM15 11.5h3.5A1.5 1.5 0 0 1 20 13v5.5A1.5 1.5 0 0 1 18.5 20H15a1.5 1.5 0 0 1-1.5-1.5V13a1.5 1.5 0 0 1 1.5-1.5zM5.5 15h3.5a1.5 1.5 0 0 1 1.5 1.5v2A1.5 1.5 0 0 1 9 20H5.5A1.5 1.5 0 0 1 4 18.5v-2A1.5 1.5 0 0 1 5.5 15z',
+  // Daily: 체크리스트 (그날 할 일)
+  day: 'M10 6.5h10M10 12h10M10 17.5h10M4 6.5l1.3 1.3L7.8 5.3M4 12l1.3 1.3 2.5-2.5M4.6 17.5h2.6',
+  // Calendar: 날짜 점이 찍힌 달력
+  calendar: 'M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM4 10h16M8.5 3v4M15.5 3v4M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01',
+  // Goals: 깃발
+  goals: 'M6 21V4.5M6 4.5c3-1.6 5.5 1.6 8.5 0s4.5-.8 4.5-.8v8.6s-1.5-.8-4.5.8-5.5-1.6-8.5 0',
+  // Backlog: 쌓인 층 (날짜 없는 할 일 더미)
+  inbox: 'M12 4 3.5 8.2 12 12.4l8.5-4.2zM3.5 12.2 12 16.4l8.5-4.2M3.5 16.2 12 20.4l8.5-4.2',
+  chat: 'M6 5h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7l-4.5 3.5V16H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z',
   left: 'M15 6l-6 6 6 6',
   right: 'M9 6l6 6-6 6',
   plus: 'M12 5v14M5 12h14',
@@ -16,7 +23,13 @@ const ICONS = {
   folder: 'M3 6h6l2 2h10v11H3z',
   check: 'M5 12.5l4.5 4.5L19 7.5',
   arrow: 'M5 12h14M13 6l6 6-6 6',
+  // 채팅: 보내기(위 화살표), 새 대화(연필), 멈춤
+  send: 'M12 19V5M6 11l6-6 6 6',
+  compose: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
+  stop: 'M8 8h8v8H8z',
   settings: 'M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4',
+  // 사이드바 펼치기/접기: 왼쪽 칸이 나뉜 창
+  sidebar: 'M5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-13A1.5 1.5 0 0 1 5.5 4zM9.5 4v16',
 } as const;
 
 export type IconName = keyof typeof ICONS;
@@ -29,9 +42,13 @@ export function Icon({ name, size = 16, ...rest }: { name: IconName; size?: numb
   );
 }
 
+/** 화면 상자. 테마 장식(대시보드 위젯과 같은 테두리 빛·모서리 전구 줄)이 붙는다 */
 export function Card({ title, right, children, className = '', pad = true }: { title?: ReactNode; right?: ReactNode; children: ReactNode; className?: string; pad?: boolean }) {
+  const Decor = useTheme().CardDecor;
+  const id = useId();
   return (
-    <section className={`rounded-xl border border-line/60 bg-surface ${className}`}>
+    <section className={`widget-frame relative overflow-hidden rounded-xl border border-line/60 bg-surface ${className}`}>
+      {Decor && <Decor id={typeof title === 'string' ? title : id} />}
       {(title || right) && (
         <header className="flex items-center justify-between gap-2 px-4 pt-3.5 pb-2">
           {title && <h2 className="text-[13px] font-semibold tracking-tight text-ink">{title}</h2>}
@@ -45,9 +62,10 @@ export function Card({ title, right, children, className = '', pad = true }: { t
 
 export function Progress({ value, className = '', tone = 'accent' }: { value: number; className?: string; tone?: 'accent' | 'ok' }) {
   const pct = Math.max(0, Math.min(1, value)) * 100;
+  const on = useMounted();
   return (
     <div className={`h-1.5 overflow-hidden rounded-full bg-surface-2 ${className}`}>
-      <div className={`h-full rounded-full transition-[width] duration-500 ${tone === 'ok' ? 'bg-ok' : 'bg-accent'}`} style={{ width: `${pct}%` }} />
+      <div className={`progress-fill h-full rounded-full ${tone === 'ok' ? 'bg-ok' : 'bg-accent'}`} style={{ width: `${on ? pct : 0}%` }} />
     </div>
   );
 }
@@ -88,12 +106,12 @@ export function IconButton({ icon, title, onClick, className = '' }: { icon: Ico
 }
 
 /** ◀ 제목 ▶ [오늘] */
-export function Pager({ label, onPrev, onNext, onToday, todayLabel = '오늘' }: { label: ReactNode; onPrev: () => void; onNext: () => void; onToday?: () => void; todayLabel?: string }) {
+export function Pager({ label, onPrev, onNext, onToday, todayLabel = 'Today' }: { label: ReactNode; onPrev: () => void; onNext: () => void; onToday?: () => void; todayLabel?: string }) {
   return (
     <div className="flex items-center gap-1">
-      <IconButton icon="left" title="이전" onClick={onPrev} />
+      <IconButton icon="left" title="Previous" onClick={onPrev} />
       <div className="min-w-[150px] text-center text-[15px] font-semibold tracking-tight">{label}</div>
-      <IconButton icon="right" title="다음" onClick={onNext} />
+      <IconButton icon="right" title="Next" onClick={onNext} />
       {onToday && (
         <button type="button" onClick={onToday} className="ml-1 rounded-md px-2.5 py-1 text-[12px] text-muted hover:bg-hover hover:text-ink">
           {todayLabel}

@@ -3,13 +3,15 @@ import type { DayView } from '@scheduler/core';
 import { startMinutes, type Item, type TimeStatus } from '@scheduler/core/pure';
 import type { GridWidget, HomeData, WidgetType } from '@shared/api';
 import { useStore } from '../store';
-import { dayInfo, weekHeadTone, WEEK, addDaysStr, addMonths, dayOrder, fmtMonth, fmtShortDate, fmtTime, monthDays, parseD, statusFor, todayStr, weekStartOf } from '../lib';
-import { Checkbox, ItemRow, justCompleted, useLingerRefresh } from '../components/ItemRow';
+import { dayInfo, weekHeadTone, WEEK, MONTH, MONTH_LONG, addDaysStr, addMonths, dayOrder, fmtMonth, fmtShortDate, fmtTime, monthDays, parseD, statusFor, todayStr, weekStartOf } from '../lib';
+import { Checkbox, ItemTree, justCompleted, useLingerRefresh } from '../components/ItemRow';
 import { QuickAdd } from '../components/QuickAdd';
 import { Timeline } from '../components/Timeline';
 import { Clock } from '../components/Clock';
 import { Icon, IconButton } from '../components/ui';
 import { DayPeek, type PeekAnchor } from '../components/DayPeek';
+import { GoalGauge } from '../components/GoalGauge';
+import { RollNumber } from '../components/Motion';
 import { useDrag } from '../drag';
 import { useTheme } from '../themes';
 
@@ -32,7 +34,7 @@ export function WidgetLink({ children, onClick }: { children: ReactNode; onClick
 
 const by = (home: HomeData, s: TimeStatus) => home.today.items.filter((x) => x.status === s).map((x) => x.item);
 const nowMinOf = (d: Date) => d.getHours() * 60 + d.getMinutes();
-const fmtIn = (min: number) => (min < 60 ? `${min}분 뒤` : `${Math.floor(min / 60)}시간${min % 60 ? ` ${min % 60}분` : ''} 뒤`);
+const fmtIn = (min: number) => (min < 60 ? `in ${min}m` : `in ${Math.floor(min / 60)}h${min % 60 ? ` ${min % 60}m` : ''}`);
 
 
 /**
@@ -67,10 +69,10 @@ function NowWidget({ home, now }: WidgetProps) {
         <div className="tabular mt-1 text-[12.5px] text-muted">
           {next.time ? (
             <>
-              {fmtTime(next)} · <span className={left !== null && left <= 15 ? 'text-soon' : ''}>{left !== null && left > 0 ? fmtIn(left) : '곧'}</span>
+              {fmtTime(next)} · <span className={left !== null && left <= 15 ? 'text-soon' : ''}>{left !== null && left > 0 ? fmtIn(left) : 'now'}</span>
             </>
           ) : (
-            '시간 정하지 않은 할 일'
+            'No time set'
           )}
         </div>
       </button>
@@ -101,25 +103,21 @@ function AttentionWidget({ home }: WidgetProps) {
   const head = (label: string, n: number, tone: string) => (
     <div className="mb-0.5 flex items-center gap-2 px-2 pt-1 text-[11px] text-faint">
       <span className={`h-1.5 w-1.5 rounded-full ${tone}`} />
-      {label} <span className="tabular">{n}</span>
+      {label} <RollNumber value={n} className="tabular" />
     </div>
   );
   return (
     <div className="-mx-2 h-full space-y-2 overflow-y-auto">
       {late.length > 0 && (
         <div>
-          {head('밀린 할 일', late.length, 'bg-warn')}
-          {late.map((i) => (
-            <ItemRow key={i.ref} item={i} compact showWhere actions={['today', 'delete']} />
-          ))}
+          {head('Overdue', late.length, 'bg-warn')}
+          <ItemTree items={late} rowProps={{ compact: true, showWhere: true, actions: ['today', 'delete'] }} />
         </div>
       )}
       {due.length > 0 && (
         <div>
-          {head('7일 안 마감', due.length, 'bg-soon')}
-          {due.map((i) => (
-            <ItemRow key={i.ref} item={i} compact actions={['today']} />
-          ))}
+          {head('Due in 7 days', due.length, 'bg-soon')}
+          <ItemTree items={due} rowProps={{ compact: true, actions: ['today'] }} />
         </div>
       )}
     </div>
@@ -134,7 +132,9 @@ function AttentionWidget({ home }: WidgetProps) {
  */
 const HEAT_CELL = 11;
 const HEAT_GAP = 3;
-const HEAT_LABEL_W = 22;
+const HEAT_LABEL_W = 28;
+/** 월 이름이 차지하는 폭 (오른쪽 끝을 넘는 이름은 생략) */
+const HEAT_MONTH_W = 22;
 
 function RecordWidget({ box }: WidgetProps) {
   const rev = useStore((s) => s.rev);
@@ -168,16 +168,15 @@ function RecordWidget({ box }: WidgetProps) {
     const r = done / Math.max(1, all(d));
     return r >= 1 ? 4 : r >= 2 / 3 ? 3 : r > 1 / 3 ? 2 : 1;
   };
-  // 연속 기록: 오늘은 아직 안 했어도 끊긴 걸로 보지 않는다
-  let streak = 0;
-  for (let d = n(today) ? today : addDaysStr(today, -1); n(d) > 0; d = addDaysStr(d, -1)) streak++;
 
   // 월 이름: 그 달 1일이 들어 있는 주 위에. 앞 이름과 너무 붙으면 건너뛴다
   const months: { col: number; label: string }[] = [];
   cols.forEach((c, i) => {
     const first = c.find((d) => d.endsWith('-01'));
-    const label = first ? `${Number(first.slice(5, 7))}월` : i === 0 ? `${Number(c[0]!.slice(5, 7))}월` : null;
+    const label = first ? MONTH[Number(first.slice(5, 7)) - 1]! : i === 0 ? MONTH[Number(c[0]!.slice(5, 7)) - 1]! : null;
     if (!label) return;
+    // 오른쪽 끝을 넘으면 넣지 않는다 (예전에는 '12월'이 칸 밖으로 나가 두 줄로 꺾였다)
+    if (i * (HEAT_CELL + HEAT_GAP) + HEAT_MONTH_W > weeks * (HEAT_CELL + HEAT_GAP) - HEAT_GAP) return;
     const prev = months[months.length - 1];
     if (prev && i - prev.col < 3) {
       if (prev.col === 0) months.pop(); // 맨 앞 칸 이름보다 실제 1일 이름이 낫다
@@ -187,20 +186,26 @@ function RecordWidget({ box }: WidgetProps) {
   });
   const step = HEAT_CELL + HEAT_GAP;
   const gridW = weeks * step - HEAT_GAP;
-  const hoverText = hover ? `${fmtShortDate(hover)} · ${all(hover) ? `${n(hover)}/${all(hover)} 완료 (${Math.round((n(hover) / all(hover)) * 100)}%)` : '할 일 없음'}` : null;
+  const hoverText = hover ? `${fmtShortDate(hover)} · ${all(hover) ? `${n(hover)}/${all(hover)} · ${Math.round((n(hover) / all(hover)) * 100)}%` : '—'}` : null;
 
   return (
     <div className="flex h-full flex-col justify-center">
-      <div className="mb-3 text-[12.5px] text-muted">
-        최근 {weeks}주 동안 <b className="text-ink">{total}개</b> 완료 · 모두 끝낸 날 <b className="text-ink">{full}일</b>
+      <div className="mb-3 flex items-baseline gap-4 text-[11px] text-muted">
+        <span>
+          Done <b className="tabular ml-0.5 text-[14px] text-ink"><RollNumber value={total} /></b>
+        </span>
+        <span>
+          Perfect <b className="tabular ml-0.5 text-[14px] text-ink"><RollNumber value={full} /></b>
+        </span>
+        <span className="ml-auto text-faint">Last {weeks} weeks</span>
       </div>
       <div className="relative" style={{ width: gridW + HEAT_LABEL_W, height: 16 + 7 * step - HEAT_GAP }} onPointerLeave={() => setHover(null)}>
         {months.map((mo) => (
-          <span key={mo.col} className="absolute top-0 text-[10px] leading-none text-muted" style={{ left: HEAT_LABEL_W + mo.col * step }}>
+          <span key={mo.col} className="absolute top-0 text-[10px] leading-none whitespace-nowrap text-muted" style={{ left: HEAT_LABEL_W + mo.col * step }}>
             {mo.label}
           </span>
         ))}
-        {(['월', '수', '금'] as const).map((w, i) => (
+        {(['Mon', 'Wed', 'Fri'] as const).map((w, i) => (
           <span key={w} className="absolute left-0 text-[10px] leading-none text-muted" style={{ top: 16 + (1 + i * 2) * step + 1 }}>
             {w}
           </span>
@@ -214,7 +219,7 @@ function RecordWidget({ box }: WidgetProps) {
               <button
                 key={d}
                 type="button"
-                aria-label={`${d} 완료 ${n(d)}`}
+                aria-label={`${d} ${n(d)} done`}
                 onPointerEnter={() => setHover(d)}
                 onClick={() => go('day', { day: d })}
                 className={`flex items-center justify-center ${lv(d) === 4 && heatFull ? 'heat-full' : 'heat-cell rounded-[2.5px]'} ${d === today ? 'heat-today' : ''}`}
@@ -227,7 +232,7 @@ function RecordWidget({ box }: WidgetProps) {
         </div>
       </div>
       <div className="mt-2.5 flex items-center gap-1 text-[10.5px] text-muted" style={{ width: gridW + HEAT_LABEL_W }}>
-        <span className="mr-auto truncate">{hoverText ?? (streak ? `${streak}일 연속` : '오늘 하나 끝내 보세요')}</span>
+        <span className="mr-auto truncate">{hoverText ?? ''}</span>
         <span className="mr-0.5">0%</span>
         {[0, 1, 2, 3, 4].map((l) =>
           l === 4 && heatFull ? (
@@ -248,17 +253,18 @@ function TodayListWidget({ home }: WidgetProps) {
   // 남은 일 먼저, 완료한 할 일은 아래에 (줄 그어서). 끝난 일정은 뺀다
   const all = home.today.items.filter((x) => x.status !== 'ended' && x.item.kind !== 'note');
   const items = [...all.filter((x) => x.status !== 'done'), ...all.filter((x) => x.status === 'done')];
+  const statusMap = new Map(all.map((x) => [x.item.ref, x.status] as const));
   return (
     <div className="flex h-full flex-col">
       <div className="-mx-2 flex-1 overflow-y-auto">
         {items.length ? (
-          items.slice(0, 10).map((x) => <ItemRow key={x.item.ref} item={x.item} status={x.status} compact actions={['tomorrow', 'delete']} />)
+          <ItemTree items={items.slice(0, 10).map((x) => x.item)} statusOf={(i) => statusMap.get(i.ref)} rowProps={{ compact: true, actions: ['tomorrow', 'delete'] }} />
         ) : (
           <p className="px-2 py-3 text-[13px] text-faint">오늘 할 일이 없어요.</p>
         )}
         {items.length > 10 && <p className="px-2 pt-1 text-[11px] text-faint">외 {items.length - 10}개</p>}
       </div>
-      <QuickAdd defaultDate={home.today.date} className="mt-2" placeholder="오늘에 추가" />
+      <QuickAdd defaultDate={home.today.date} className="mt-2" placeholder="Add to today" />
     </div>
   );
 }
@@ -282,13 +288,13 @@ function WeekWidget({ home }: WidgetProps) {
         const isToday = d.date === today;
         return (
           <button key={d.date} type="button" data-drop="date" data-date={d.date} onClick={() => go('day', { day: d.date })} className={`flex h-full min-h-[80px] flex-col rounded-lg p-2.5 text-left transition-colors hover:bg-hover ${isToday ? 'bg-accent-soft ring-1 ring-accent/40' : 'bg-surface-2'}`}>
-            <div className={`text-[10.5px] ${isToday ? 'text-accent' : info.tone || 'text-faint'}`}>{isToday ? '오늘' : WEEK[dd.getDay()]}</div>
+            <div className={`text-[10.5px] ${isToday ? 'text-accent' : info.tone || 'text-faint'}`}>{isToday ? 'Today' : WEEK[dd.getDay()]}</div>
             <div className={`display mt-0.5 text-[24px] ${isToday ? '' : info.tone}`}>{dd.getDate()}</div>
             {info.holiday && <div className="mt-0.5 truncate text-[10.5px] font-medium text-sun">{info.holiday}</div>}
             {d.headline && <div className="mt-1.5 line-clamp-2 text-[11.5px] leading-snug">{d.headline}</div>}
             <div className="mt-auto flex gap-1.5 pt-2 text-[10.5px]">
-              {open > 0 && <span className="text-muted">할 일 {open}</span>}
-              {events > 0 && <span className="text-event">일정 {events}</span>}
+              {open > 0 && <span className="text-muted">{open} todo</span>}
+              {events > 0 && <span className="text-event">{events} event{events > 1 ? 's' : ''}</span>}
             </div>
           </button>
         );
@@ -330,16 +336,16 @@ function MonthWidget({ box, now }: WidgetProps) {
   return (
     <div>
       <div className="mb-2 flex items-center gap-1">
-        <IconButton icon="left" title="이전 달" onClick={() => setMonth(addMonths(month, -1))} />
+        <IconButton icon="left" title="Previous month" onClick={() => setMonth(addMonths(month, -1))} />
         <span className="min-w-[96px] text-center text-[13px] font-semibold">{fmtMonth(month)}</span>
-        <IconButton icon="right" title="다음 달" onClick={() => setMonth(addMonths(month, 1))} />
+        <IconButton icon="right" title="Next month" onClick={() => setMonth(addMonths(month, 1))} />
         {month !== today.slice(0, 7) && (
           <button type="button" onClick={() => setMonth(today.slice(0, 7))} className="ml-1 text-[11px] text-faint hover:text-ink">
-            이번 달
+            This month
           </button>
         )}
         <span className="ml-auto">
-          <WidgetLink onClick={() => go('calendar', { calView: 'month', month })}>크게 보기</WidgetLink>
+          <WidgetLink onClick={() => go('calendar', { calView: 'month', month })}>Open</WidgetLink>
         </span>
       </div>
       <Frame month={month} compact>
@@ -372,7 +378,7 @@ function MonthWidget({ box, now }: WidgetProps) {
                 const rect = e.currentTarget.getBoundingClientRect();
                 setPeek({ date: d, rect });
               }}
-              aria-label={[d, info.holiday, `${items.length}개`].filter(Boolean).join(' ')}
+              aria-label={[d, info.holiday, `${items.length} items`].filter(Boolean).join(' ')}
               data-drop="date"
               data-date={d}
               style={{ height: cellH }}
@@ -407,21 +413,20 @@ function MonthWidget({ box, now }: WidgetProps) {
 
 function GoalsWidget({ home }: WidgetProps) {
   const go = useStore((s) => s.go);
-  const bar = (label: string, done: number, total: number, onClick: () => void) => (
-    <button type="button" onClick={onClick} className="block w-full rounded-md py-2 text-left">
-      <div className="flex items-baseline justify-between text-[13px]">
-        <span>{label}</span>
-        <span className="tabular text-[12px] text-muted">{total ? `${done} / ${total}` : '목표 없음'}</span>
+  // 목표 화면과 같은 게이지: 이번 달 · 올해
+  const gauge = (label: string, g: { done: number; total: number; ratio?: number | null }) => (
+    <button type="button" onClick={() => go('goals', { goalsMonth: home.month.month, year: home.year.year })} className="block w-full rounded-lg px-2 py-2 text-left hover:bg-surface-2/60">
+      <div className="mb-2 flex items-baseline justify-between">
+        <span className="text-[13px]">{label}</span>
+        <span className="tabular text-[12px] text-muted">{g.total ? g.done >= g.total ? 'All done' : <><RollNumber value={g.done} /> / <RollNumber value={g.total} /></> : 'No goals'}</span>
       </div>
-      <div className="mt-2 flex gap-1">
-        {total ? Array.from({ length: total }, (_, i) => <span key={i} className={`h-[5px] flex-1 rounded-full ${i < done ? 'bg-ok' : 'bg-line'}`} />) : <span className="h-[5px] flex-1 rounded-full bg-line" />}
-      </div>
+      <GoalGauge value={g.ratio ?? (g.total ? g.done / g.total : 0)} empty={!g.total} height={6} />
     </button>
   );
   return (
-    <div>
-      {bar(`${Number(home.month.month.slice(5))}월`, home.month.goals.done, home.month.goals.total, () => go('goals', { goalsView: 'month' }))}
-      {bar(`${home.year.year}년`, home.year.goals.done, home.year.goals.total, () => go('goals', { goalsView: 'year' }))}
+    <div className="-mx-2 flex flex-col gap-1">
+      {gauge(MONTH_LONG[Number(home.month.month.slice(5)) - 1]!, home.month.goals)}
+      {gauge(home.year.year, home.year.goals)}
     </div>
   );
 }
@@ -430,10 +435,10 @@ function InboxWidget({ home }: WidgetProps) {
   return (
     <div className="flex h-full flex-col">
       <div className="-mx-2 flex-1">
-        {home.inbox.length ? home.inbox.slice(0, 5).map((i: Item) => <ItemRow key={i.ref} item={i} compact actions={['today', 'delete']} />) : <p className="px-2 py-3 text-[13px] text-faint">비어 있어요</p>}
+        {home.inbox.length ? <ItemTree items={home.inbox.slice(0, 5)} rowProps={{ compact: true, actions: ['today', 'delete'] }} /> : <p className="px-2 py-3 text-[13px] text-faint">비어 있어요</p>}
         {home.inbox.length > 5 && <p className="px-2 text-[11px] text-faint">외 {home.inbox.length - 5}개</p>}
       </div>
-      <QuickAdd defaultDate={null} className="mt-2" placeholder="인박스에 추가" />
+      <QuickAdd defaultDate={null} className="mt-2" placeholder="Add to backlog" />
     </div>
   );
 }
@@ -460,7 +465,7 @@ function HeadingWidget({ conf }: WidgetProps) {
   return (
     <div className="flex h-full items-center gap-3">
       {icon && <span className="-mr-1 flex shrink-0">{icon}</span>}
-      <h2 className="text-[12px] font-semibold tracking-[0.08em] text-muted">{conf.options?.title || '제목'}</h2>
+      <h2 className="text-[12px] font-semibold tracking-[0.08em] text-muted">{conf.options?.title || 'Heading'}</h2>
       <span className="h-px flex-1 bg-line" />
     </div>
   );
@@ -468,15 +473,15 @@ function HeadingWidget({ conf }: WidgetProps) {
 
 export const WIDGETS: Record<WidgetType, { render: (p: WidgetProps) => ReactNode; link?: (go: ReturnType<typeof useStore.getState>['go'], home: HomeData) => { label: string; run: () => void } }> = {
   heading: { render: (p) => <HeadingWidget {...p} /> },
-  now: { render: (p) => <NowWidget {...p} />, link: (go, h) => ({ label: '오늘', run: () => go('day', { day: h.today.date }) }) },
+  now: { render: (p) => <NowWidget {...p} />, link: (go, h) => ({ label: 'Daily', run: () => go('day', { day: h.today.date }) }) },
   attention: { render: (p) => <AttentionWidget {...p} /> },
-  record: { render: (p) => <RecordWidget {...p} />, link: (go) => ({ label: '연간 기록', run: () => go('goals', { goalsView: 'record' }) }) },
-  todayList: { render: (p) => <TodayListWidget {...p} />, link: (go, h) => ({ label: '오늘 전체', run: () => go('day', { day: h.today.date }) }) },
-  timeline: { render: (p) => <TimelineWidget {...p} />, link: (go, h) => ({ label: '크게 보기', run: () => go('day', { day: h.today.date }) }) },
-  week: { render: (p) => <WeekWidget {...p} />, link: (go, h) => ({ label: '주간 보기', run: () => go('calendar', { calView: 'week', weekStart: weekStartOf(h.today.date) }) }) },
+  record: { render: (p) => <RecordWidget {...p} />, link: (go) => ({ label: 'Year', run: () => go('goals', { goalsView: 'record' }) }) },
+  todayList: { render: (p) => <TodayListWidget {...p} />, link: (go, h) => ({ label: 'Daily', run: () => go('day', { day: h.today.date }) }) },
+  timeline: { render: (p) => <TimelineWidget {...p} />, link: (go, h) => ({ label: 'Open', run: () => go('day', { day: h.today.date }) }) },
+  week: { render: (p) => <WeekWidget {...p} />, link: (go, h) => ({ label: 'Week', run: () => go('calendar', { calView: 'week', weekStart: weekStartOf(h.today.date) }) }) },
   month: { render: (p) => <MonthWidget {...p} /> },
-  goals: { render: (p) => <GoalsWidget {...p} />, link: (go) => ({ label: '목표 탭', run: () => go('goals') }) },
-  inbox: { render: (p) => <InboxWidget {...p} />, link: (go) => ({ label: '인박스', run: () => go('inbox') }) },
+  goals: { render: (p) => <GoalsWidget {...p} />, link: (go) => ({ label: 'Goals', run: () => go('goals') }) },
+  inbox: { render: (p) => <InboxWidget {...p} />, link: (go) => ({ label: 'Backlog', run: () => go('inbox') }) },
   clock: { render: (p) => <ClockWidget {...p} /> },
 };
 

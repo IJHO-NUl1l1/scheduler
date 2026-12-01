@@ -82,7 +82,7 @@ export class AlertScheduler {
       this.sent.add(reviewKey);
       const open = items.filter((i) => i.kind === 'task' && !i.done).length;
       if (open > 0 && nowMin - minutesOf(s.dayReviewTime) < 60) {
-        this.notifier.show({ tone: 'review', label: '오늘 마무리', title: `남은 할 일 ${open}개`, sub: '내일로 옮기거나 정리해 보세요' });
+        this.notifier.show({ tone: 'review', label: 'Day review', title: `${open} task${open > 1 ? 's' : ''} left`, sub: '내일로 옮기거나 정리해 보세요' });
       }
     }
     this.save();
@@ -90,18 +90,18 @@ export class AlertScheduler {
 
   /** 설정의 미리보기 */
   preview(): void {
-    this.notifier.show({ tone: 'soon', label: `${loadSettings().alertBeforeMinutes}분 뒤 시작`, title: '알림 미리보기', sub: '14:00 – 15:00' });
+    this.notifier.show({ tone: 'soon', label: `Starts in ${loadSettings().alertBeforeMinutes}m`, title: 'Alert preview', sub: '14:00 – 15:00' });
   }
 }
 
 function timeOf(i: Item): string {
-  if (i.kind === 'allday') return '종일';
+  if (i.kind === 'allday') return 'All day';
   return i.time ? `${i.time.start}${i.time.end ? ` – ${i.time.end}` : ''}` : '';
 }
 
 function message(type: 'before' | 'start' | 'end', i: Item, before: number): NotifyInput {
   const sub = timeOf(i) || undefined;
-  if (type === 'before') return { tone: 'soon', label: `${before}분 뒤 시작`, title: i.text, ...(sub ? { sub } : {}) };
-  if (type === 'start') return { tone: 'now', label: '지금 시작', title: i.text, ...(sub ? { sub } : {}) };
-  return { tone: 'end', label: i.kind === 'task' ? '끝났나요?' : '종료', title: i.text, ...(sub ? { sub } : {}) };
+  if (type === 'before') return { tone: 'soon', label: `Starts in ${before}m`, title: i.text, ...(sub ? { sub } : {}) };
+  if (type === 'start') return { tone: 'now', label: 'Starting now', title: i.text, ...(sub ? { sub } : {}) };
+  return { tone: 'end', label: i.kind === 'task' ? 'Done?' : 'Ended', title: i.text, ...(sub ? { sub } : {}) };
 }

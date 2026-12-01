@@ -40,6 +40,12 @@ export class VaultError extends Error {}
 export class Vault {
   readonly root: string;
   private readonly onWrite: ((rel: string, content: string) => void) | undefined;
+  /**
+   * 파싱 결과 캐시. 파일의 수정 시각·크기가 같으면 다시 읽고 파싱하지 않는다.
+   * 조회는 매번 볼트 전체(수백 개 파일)를 훑으므로, 바뀐 파일만 다시 읽어 조회 시간을 크게 줄인다.
+   * 바깥 편집기(Obsidian 등)가 고쳐도 수정 시각이 바뀌니 그대로 맞다. 돌려준 문서는 읽기 전용으로 쓴다.
+   */
+  private readonly docCache = new Map<string, { mtimeMs: number; size: number; doc: ParsedDocument }>();
 
   constructor(root: string, opts: VaultOptions = {}) {
     this.root = path.resolve(root);
@@ -70,9 +76,26 @@ export class Vault {
   }
 
   async readDoc(rel: string): Promise<ParsedDocument | null> {
+    let st: { mtimeMs: number; size: number };
+    try {
+      st = await fs.stat(this.abs(rel));
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') {
+        this.docCache.delete(rel);
+        return null;
+      }
+      throw e;
+    }
+    const hit = this.docCache.get(rel);
+    if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return hit.doc;
     const content = await this.read(rel);
-    if (content === null) return null;
-    return parseDocument(stripBom(content), rel);
+    if (content === null) {
+      this.docCache.delete(rel);
+      return null;
+    }
+    const doc = parseDocument(stripBom(content), rel);
+    this.docCache.set(rel, { mtimeMs: st.mtimeMs, size: st.size, doc });
+    return doc;
   }
 
   /** 임시 파일에 쓴 뒤 rename. Windows에서 다른 프로그램이 잠깐 잡고 있으면 몇 번 재시도 */
@@ -85,6 +108,7 @@ export class Vault {
     for (let attempt = 0; attempt < 5; attempt++) {
       try {
         await fs.rename(tmp, target);
+        this.docCache.delete(rel);
         this.onWrite?.(rel, content);
         return;
       } catch (e) {

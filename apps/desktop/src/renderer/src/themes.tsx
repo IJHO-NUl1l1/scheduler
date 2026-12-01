@@ -55,6 +55,14 @@ export interface ThemeDef {
   SidebarFeature?: ComponentType;
   /** 대시보드 섹션 제목 앞 아이콘 (순서대로 돌려 쓴다) */
   headingIcons?: ReactNode[];
+  /** 채팅 창 머리줄·Claude 답 앞의 작은 표시 (움직임 없음) */
+  chatMark?: ReactNode;
+  /** 채팅 창 빈 상태 인사 위 그림. null이면 그리지 않는다 (없으면 기본 말풍선 타일) */
+  chatHero?: ReactNode | null;
+  /** 채팅 머리줄 아래 구분선 대신 그리는 장식 (360px 폭) */
+  ChatRule?: ComponentType;
+  /** 채팅 창 바탕 장식 (내용 뒤, 클릭 막지 않음) */
+  ChatBackdrop?: ComponentType;
   /** 이 테마를 켜는 순간 화면 전체에 한 번 보여주는 장면. 끝나면 onDone */
   Intro?: ComponentType<{ onDone: () => void }>;
 }
@@ -166,6 +174,70 @@ function CardGarland({ id }: { id: string }) {
   );
 }
 
+/** 채팅 머리줄 아래: 창 폭(360) 전체에 늘어진 전구 줄 + 오른쪽 끝 호랑가시. 움직임 없음 */
+function ChatGarland() {
+  const W = 360;
+  const swags = [0, 78, 160, 236, 312];
+  const sags = [7, 9, 6.5, 8.5];
+  let wire = `M${swags[0]} 2`;
+  const bulbs: { x: number; y: number }[] = [];
+  for (let i = 0; i < swags.length - 1; i++) {
+    const a = swags[i]!;
+    const b = swags[i + 1]!;
+    const s = sags[i]!;
+    wire += ` Q ${(a + b) / 2} ${2 + s * 2} ${b} 2`;
+    for (const t of [0.2, 0.42, 0.62, 0.84]) {
+      const x = (1 - t) * (1 - t) * a + 2 * (1 - t) * t * ((a + b) / 2) + t * t * b;
+      const y = (1 - t) * (1 - t) * 2 + 2 * (1 - t) * t * (2 + s * 2) + t * t * 2;
+      bulbs.push({ x, y });
+    }
+  }
+  return (
+    <svg aria-hidden width={W} height={26} viewBox={`0 0 ${W} 26`} className="pointer-events-none block">
+      <path d={wire} fill="none" stroke="#3a7350" strokeWidth="1.1" />
+      {bulbs.map((b, i) => {
+        const c = BULBS[(i * 3 + 1) % BULBS.length]!;
+        const tilt = ((i * 37) % 30) - 15;
+        return (
+          <g key={i} transform={`rotate(${tilt} ${b.x} ${b.y})`}>
+            <rect x={b.x - 1} y={b.y} width={2} height={1.5} rx={0.4} fill="#a8894a" />
+            <ellipse cx={b.x} cy={b.y + 3.6} rx={1.9} ry={2.6} fill={c} />
+            <ellipse cx={b.x - 0.6} cy={b.y + 2.8} rx={0.45} ry={0.8} fill="#fff" opacity={0.5} />
+          </g>
+        );
+      })}
+      <g transform={`translate(${W - 34} -3) scale(0.95)`}>
+        <Holly />
+      </g>
+    </svg>
+  );
+}
+
+/** 채팅 바탕: 흐린 눈송이 몇 개 + 맨 아래 옅은 눈 둔덕. 고정 위치, 움직임 없음 */
+function ChatSnow() {
+  const flakes = [
+    { x: 8, y: 22, s: 18, o: 0.07 },
+    { x: 82, y: 14, s: 11, o: 0.08 },
+    { x: 64, y: 38, s: 14, o: 0.06 },
+    { x: 18, y: 58, s: 12, o: 0.07 },
+    { x: 88, y: 64, s: 20, o: 0.06 },
+    { x: 46, y: 74, s: 10, o: 0.08 },
+  ];
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+      {flakes.map((f, i) => (
+        <span key={i} className="absolute text-ink" style={{ left: `${f.x}%`, top: `${f.y}%`, opacity: f.o }}>
+          <Snowflake size={f.s} />
+        </span>
+      ))}
+      <svg viewBox="0 0 360 40" preserveAspectRatio="none" className="absolute bottom-0 left-0 h-10 w-full">
+        <path d="M0 22 Q40 10 85 18 T170 16 T260 20 T360 12 V40 H0z" fill="#e8f0ec" opacity="0.05" />
+        <path d="M0 30 Q60 20 120 27 T240 25 T360 22 V40 H0z" fill="#e8f0ec" opacity="0.06" />
+      </svg>
+    </div>
+  );
+}
+
 /** 작은 별 (12/25 칸, 시계) */
 export function Star({ size = 10, className = '' }: { size?: number; className?: string }) {
   return (
@@ -253,7 +325,7 @@ const HEADER_SNOW = (() => {
 function HeaderOrnaments() {
   const items: { C: typeof GoldTree; left: string; top: string; size: number; o: number; rot: number }[] = [
     { C: GoldStar, left: '7%', top: '14%', size: 12, o: 0.5, rot: -14 },
-    { C: GoldBulb, left: '19%', top: '62%', size: 19, o: 0.32, rot: 24 },
+    { C: GoldGift, left: '19%', top: '62%', size: 18, o: 0.32, rot: 14 },
     { C: GoldTree, left: '38%', top: '30%', size: 32, o: 0.3, rot: -4 },
     { C: GoldStar, left: '51%', top: '76%', size: 15, o: 0.55, rot: 9 },
     { C: GoldGift, left: '66%', top: '20%', size: 18, o: 0.3, rot: -12 },
@@ -342,7 +414,7 @@ function ChristmasIntro({ onDone }: { onDone: () => void }) {
         <div className="text-[30px] tracking-wide text-gold" style={{ fontFamily: "'Gowun Batang', serif" }}>
           Merry Christmas
         </div>
-        <div className="mt-1 text-[12px] text-muted">아무 곳이나 눌러서 닫기</div>
+        <div className="mt-1 text-[12px] text-muted">Click anywhere to close</div>
       </div>
     </div>
   );
@@ -360,9 +432,7 @@ const christmasTheme: ThemeDef = {
   },
   subline: (now) => {
     const d = daysToChristmas(now);
-    if (d === 0) return '오늘은 크리스마스';
-    if (d === 1) return '내일은 크리스마스';
-    return `크리스마스까지 ${d}일`;
+    return d === 0 ? 'Christmas D-Day' : `Christmas D-${d}`;
   },
   TaskCheck: SparkleCheck,
   CardDecor: CardGarland,
@@ -382,7 +452,11 @@ const christmasTheme: ThemeDef = {
   },
   SidebarFeature: SidebarTree,
   Intro: ChristmasIntro,
-  headingIcons: [<GoldTree key="t" size={15} />, <GoldStar key="s" size={14} />, <GoldBulb key="b" size={14} />, <GoldGift key="g" size={14} />],
+  chatMark: <GoldTree size={16} />,
+  chatHero: null,
+  ChatRule: ChatGarland,
+  ChatBackdrop: ChatSnow,
+  headingIcons: [<GoldTree key="t" size={26} />, <GoldStar key="s" size={19} />, <GoldGift key="g" size={19} />],
   dayMark: (date) => (date.endsWith('-12-25') ? <GoldTree size={12} /> : null),
   emptyArt: (
     <span className="mr-1.5 inline-block align-[-2px] text-gold/80">

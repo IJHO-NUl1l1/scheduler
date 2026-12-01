@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { DayView, Item, MonthSummary, YearView } from '@scheduler/core';
+import type { DayView, GoalProgress, Item, MonthSummary, YearView } from '@scheduler/core';
 import type { AppState, ChatEvent, ChatMode, DashLayout, HomeData, OpResult, Ops, Prefs, TurnUsage, UsageSummary, Weather } from '@shared/api';
 import { defaultLayout, migrate } from './widgets/layout';
 import { addDaysStr, addMonths, monthDays, todayStr, weekStartOf } from './lib';
@@ -79,6 +79,10 @@ interface Store {
   ask(req: ConfirmReq): Promise<boolean>;
   answer(ok: boolean): void;
 
+  /** 왼쪽 사이드바 펼침 (Ctrl+B, 머리줄 버튼). 이 기기에만 기억 */
+  sidebarOpen: boolean;
+  setSidebarOpen(v: boolean): void;
+
   // 채팅
   chatOpen: boolean;
   chatMode: ChatMode;
@@ -109,6 +113,46 @@ interface Store {
 }
 
 const api = () => window.planner;
+
+/** 목표 진행 안에서 ref 항목의 완료 여부를 바꾸고 n/m·비율을 다시 센다. 그 항목이 없으면 그대로 */
+function patchGoals(g: GoalProgress, ref: string, done: boolean): GoalProgress {
+  if (!g.goals.some((i) => i.ref === ref)) return g;
+  const goals = g.goals.map((i) => (i.ref === ref ? { ...i, done } : i));
+  const tasks = goals.filter((i) => i.kind === 'task');
+  const n = tasks.filter((i) => i.done).length;
+  const next: GoalProgress = { goals, done: n, total: tasks.length };
+  if (tasks.length) next.ratio = n / tasks.length;
+  return next;
+}
+
+/** 'complete' 직후 화면에 먼저 반영할 값: 목표 화면 카드·달력 게이지, 대시보드 목표 위젯 */
+function optimisticDone(s: Store, ref: string, done: boolean): Partial<Store> {
+  const out: Partial<Store> = {};
+  if (s.goalsMonthSummary) out.goalsMonthSummary = { ...s.goalsMonthSummary, goals: patchGoals(s.goalsMonthSummary.goals, ref, done) };
+  if (s.yearView) {
+    out.yearView = {
+      ...s.yearView,
+      goals: patchGoals(s.yearView.goals, ref, done),
+      months: s.yearView.months.map((m) => ({ ...m, goals: patchGoals(m.goals, ref, done) })),
+    };
+  }
+  if (s.home) {
+    out.home = {
+      ...s.home,
+      month: { ...s.home.month, goals: patchGoals(s.home.month.goals, ref, done) },
+      year: { ...s.home.year, goals: patchGoals(s.home.year.goals, ref, done) },
+    };
+  }
+  return out;
+}
+
+function readSidebar(): boolean {
+  try {
+    return localStorage.getItem('sidebarOpen') !== '0';
+  } catch {
+    return true;
+  }
+}
 
 function cleanError(e: unknown): string {
   return String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': /, '').replace(/^(VaultError|Error): /, '');
@@ -178,6 +222,16 @@ export const useStore = create<Store>((set, get) => ({
     confirmResolve = null;
     set({ confirmReq: null });
     r?.(ok);
+  },
+
+  sidebarOpen: readSidebar(),
+  setSidebarOpen: (v) => {
+    try {
+      localStorage.setItem('sidebarOpen', v ? '1' : '0');
+    } catch {
+      /* 저장 못 해도 지금 화면은 바뀐다 */
+    }
+    set({ sidebarOpen: v });
   },
 
   chatOpen: false,
@@ -270,6 +324,8 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   async op(name, ...args) {
+    // 목표 체크는 저장·다시 읽기를 기다리지 않고 게이지·숫자를 먼저 바꾼다 (끝나면 load()가 실제 값으로 맞춘다)
+    if (name === 'complete') set((s) => optimisticDone(s, args[0] as string, args[1] as boolean));
     try {
       const r = await api().op(name, ...args);
       // 되돌리기는 직전 작업만: 이전 알림의 되돌리기 버튼은 없앤다

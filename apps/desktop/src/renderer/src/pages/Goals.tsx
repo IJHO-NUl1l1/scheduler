@@ -1,51 +1,57 @@
 import { useState } from 'react';
 import type { GoalProgress } from '@scheduler/core';
 import { useStore } from '../store';
-import { WEEK, addMonths, fmtMonth, monthDays, parseD, todayStr } from '../lib';
+import { MONTH, MONTH_LONG, addMonths, fmtMonth, todayStr } from '../lib';
 import { PageBody, PageHeader } from '../components/Shell';
-import { ItemRow } from '../components/ItemRow';
-import { Card, Empty, Icon, Pager, Progress, Segmented } from '../components/ui';
+import { ItemTree } from '../components/ItemRow';
+import { GoalGauge } from '../components/GoalGauge';
+import { RollNumber, useTween } from '../components/Motion';
+import { Empty, Icon, Pager } from '../components/ui';
+import { useTheme } from '../themes';
 
+/**
+ * 목표: 이번 달 · 올해 카드 두 개 + 아래에 12개월 달력 게이지.
+ * 카드 = 제목 + n/m + 가로 게이지 + 목록 + 추가 칸. 다른 달은 머리줄 ◀ ▶ 또는 아래 게이지를 눌러서.
+ * 테마: 카드 장식(CardDecor)·테두리 빛(widget-frame), 게이지 모양(styles.css "목표 게이지").
+ */
 export function Goals() {
-  const { goalsView, goalsMonth, year, go, goalsMonthSummary, yearView } = useStore();
+  const { goalsMonth, go, goalsMonthSummary, yearView } = useStore();
   const today = todayStr();
-
-  const pager =
-    goalsView === 'month' ? (
-      <Pager label={fmtMonth(goalsMonth)} onPrev={() => go('goals', { goalsMonth: addMonths(goalsMonth, -1) })} onNext={() => go('goals', { goalsMonth: addMonths(goalsMonth, 1) })} onToday={() => go('goals', { goalsMonth: today.slice(0, 7) })} todayLabel="이번 달" />
-    ) : (
-      <Pager label={`${year}년`} onPrev={() => go('goals', { year: String(Number(year) - 1) })} onNext={() => go('goals', { year: String(Number(year) + 1) })} onToday={() => go('goals', { year: today.slice(0, 4) })} todayLabel="올해" />
-    );
-
+  const toMonth = (m: string) => go('goals', { goalsMonth: m, year: m.slice(0, 4) });
+  const year = goalsMonth.slice(0, 4);
+  const m = Number(goalsMonth.slice(5));
+  const yv = yearView && yearView.year === year ? yearView : null;
   return (
     <>
-      <PageHeader
-        title={pager}
-        right={
-          <Segmented
-            value={goalsView}
-            options={[
-              ['month', '월 목표'],
-              ['year', '연 목표'],
-              ['record', '연간 기록'],
-            ]}
-            onChange={(v) => go('goals', { goalsView: v })}
-          />
-        }
-      />
+      <PageHeader title={<Pager label={fmtMonth(goalsMonth)} onPrev={() => toMonth(addMonths(goalsMonth, -1))} onNext={() => toMonth(addMonths(goalsMonth, 1))} onToday={() => toMonth(today.slice(0, 7))} todayLabel="This month" />} />
       <PageBody>
-        <div className="mx-auto max-w-[1100px] px-6 py-6">
-          {goalsView === 'month' && goalsMonthSummary && <GoalList period={goalsMonth} title={`${fmtMonth(goalsMonth)} 목표`} progress={goalsMonthSummary.goals} />}
-          {goalsView === 'year' && yearView && <GoalList period={year} title={`${year}년 목표`} progress={yearView.goals} />}
-          {goalsView === 'record' && yearView && <YearRecord />}
+        <div className="mx-auto max-w-[1100px] space-y-5 px-6 py-6">
+          <div className="grid items-start gap-5 md:grid-cols-2">
+            <GoalCard title={MONTH_LONG[m - 1]!} kicker={`${year} · Month`} period={goalsMonth} goals={goalsMonthSummary?.goals ?? null} placeholder="Add a monthly goal" />
+            <GoalCard title={year} kicker="Year" period={year} goals={yv?.goals ?? null} placeholder="Add a yearly goal" />
+          </div>
+          {yv && (
+            <section className="widget-frame rounded-2xl border border-line/60 bg-surface px-5 pt-4 pb-5">
+              <div className="mb-3 flex items-baseline gap-3">
+                <span className="text-[11px] tracking-[0.12em] text-faint uppercase">{year} at a glance</span>
+                <span className="ml-auto text-[11px] text-faint">Days fill as goals get done</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
+                {yv.months.map((mo) => (
+                  <MonthGauge key={mo.month} month={mo.month} done={mo.goals.done} total={mo.goals.total} selected={mo.month === goalsMonth} today={today} onPick={() => toMonth(mo.month)} />
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       </PageBody>
     </>
   );
 }
 
-function GoalList({ period, title, progress }: { period: string; title: string; progress: GoalProgress }) {
+function GoalCard({ title, kicker, period, goals, placeholder }: { title: string; kicker: string; period: string; goals: GoalProgress | null; placeholder: string }) {
   const op = useStore((s) => s.op);
+  const { CardDecor: Decor } = useTheme();
   const [text, setText] = useState('');
   const add = () => {
     const t = text.trim();
@@ -53,84 +59,89 @@ function GoalList({ period, title, progress }: { period: string; title: string; 
     void op('addGoal', period, t);
     setText('');
   };
+  const total = goals?.total ?? 0;
+  const done = goals?.done ?? 0;
   return (
-    <div className="max-w-[720px] space-y-4">
-      <div>
-        <div className="flex items-end justify-between">
-          <h2 className="text-[20px] font-semibold tracking-tight">{title}</h2>
-          <span className="tabular text-[13px] text-muted">{progress.total ? `${progress.done}/${progress.total} 달성` : ''}</span>
+    <section className="widget-frame relative overflow-hidden rounded-2xl border border-line/60 bg-surface">
+      {Decor && <Decor id={`goal-${period}`} />}
+      <header className="px-5 pt-5 pb-4">
+        <div className="text-[11px] tracking-[0.12em] text-faint uppercase">{kicker}</div>
+        <div className="mt-0.5 flex items-baseline gap-3">
+          <h2 className="text-[22px] leading-tight font-semibold tracking-tight">{title}</h2>
+          <span className="tabular ml-auto text-[13px] text-muted">{total ? done >= total ? 'All done' : <><RollNumber value={done} /> / <RollNumber value={total} /></> : ''}</span>
         </div>
-        <Progress value={progress.ratio ?? 0} tone="ok" className="mt-3 !h-2" />
+        <div className="mt-3">
+          <GoalGauge value={goals?.ratio ?? 0} empty={!total} height={8} />
+        </div>
+      </header>
+      <div className="border-t border-line/50 px-3 py-1">{goals?.goals.length ? <ItemTree items={goals.goals} rowProps={{ showDue: false, actions: ['delete'] }} /> : <Empty>3~5개 정도가 적당해요.</Empty>}</div>
+      <div className="flex items-center gap-2 border-t border-line/50 px-5 py-2.5">
+        <Icon name="plus" size={14} className="text-faint" />
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && add()}
+          placeholder={placeholder}
+          className="h-7 flex-1 bg-transparent text-[13px] outline-none placeholder:text-faint"
+        />
       </div>
-      <Card pad={false}>
-        <div className="p-2">
-          {progress.goals.length ? progress.goals.map((g) => <ItemRow key={g.ref} item={g} showDue={false} actions={['delete']} />) : <Empty>아직 목표가 없어요. 3~5개 정도가 적당해요.</Empty>}
-        </div>
-        <div className="flex items-center gap-2 border-t border-line px-3 py-2">
-          <Icon name="plus" size={14} className="text-faint" />
-          <input
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && add()}
-            placeholder="목표 추가 후 Enter"
-            className="h-8 flex-1 bg-transparent text-[13px] outline-none placeholder:text-faint"
-          />
-        </div>
-      </Card>
-      <p className="text-[12px] text-faint">목표를 누르면 이름을 바꾸거나 삭제할 수 있어요. 오른쪽 Claude 패널에서 "이번 달 목표 같이 정하자"라고 해도 돼요.</p>
-    </div>
+    </section>
   );
 }
 
-function YearRecord() {
-  const { yearView, go } = useStore();
-  if (!yearView) return null;
-  const today = todayStr();
-  const max = Math.max(1, ...Object.values(yearView.doneByDate));
+const WEEK_INITIAL = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+
+/**
+ * 달력 모양 게이지: 달력처럼 생긴 칸 묶음일 뿐 날짜 표시가 아니다. 목표 달성률만큼 첫 칸부터 차오른다.
+ * 오늘·기념일 같은 날짜 표시는 넣지 않는다.
+ * - 경계 칸은 남은 비율만큼 왼쪽에서부터 일부만 찬다 (예: 2/3 → 31일 중 20.67칸)
+ * - 목표 없는 달은 빈 칸만 흐리게, 다가올 달은 더 흐리게
+ */
+function MonthGauge({ month, done, total, selected, today, onPick }: { month: string; done: number; total: number; selected: boolean; today: string; onPick: () => void }) {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  const days = new Date(y, m, 0).getDate();
+  const lead = new Date(y, m - 1, 1).getDay();
+  const ratio = total ? done / total : 0;
+  // 칸 게이지는 CSS 전환이 안 되므로 값을 부드럽게 따라가게 해서 1일부터 차례로 차오르게 한다
+  const fill = useTween(ratio * days, 900, true);
+  const thisMonth = today.slice(0, 7);
+  const future = month > thisMonth;
+  const all = total > 0 && done >= total;
   return (
-    <div className="space-y-5">
-      <div className="flex items-center gap-6 text-[13px] text-muted">
-        <span>
-          올해 목표 <b className="text-ink">{yearView.goals.done}/{yearView.goals.total}</b>
-        </span>
-        <span>
-          완료한 할 일 <b className="text-ink">{yearView.months.reduce((a, m) => a + m.done, 0)}</b>
-        </span>
+    <button
+      type="button"
+      onClick={onPick}
+      title={total ? `${MONTH_LONG[m - 1]} · ${done}/${total} goals · ${Math.round(ratio * 100)}%` : `${MONTH_LONG[m - 1]} · no goals`}
+      className={`flex flex-col justify-start rounded-xl border p-2.5 text-left transition-colors ${selected ? 'border-line bg-surface-2/60' : 'border-transparent hover:bg-surface-2/50'} ${!total && future ? 'opacity-50' : ''}`}
+    >
+      <div className="mb-2 flex items-baseline gap-1.5">
+        <span className={`text-[12.5px] ${selected || month === thisMonth ? 'font-semibold text-ink' : 'text-muted'}`}>{MONTH[m - 1]}</span>
+        {month === thisMonth && <span className="h-1 w-1 translate-y-[-2px] rounded-full bg-accent" />}
+        <span className="tabular ml-auto text-[10.5px] text-faint">{total ? all ? 'Done' : <><RollNumber value={done} />/<RollNumber value={total} /></> : '—'}</span>
       </div>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-6">
-        {yearView.months.map((m) => {
-          const days = monthDays(m.month);
+      <div className="grid grid-cols-7 gap-[3px]">
+        {WEEK_INITIAL.map((w, i) => (
+          <span key={`h${i}`} className="text-center text-[8px] leading-[10px] text-faint/70">
+            {w}
+          </span>
+        ))}
+        {Array.from({ length: lead }, (_, i) => (
+          <span key={`l${i}`} />
+        ))}
+        {Array.from({ length: days }, (_, i) => {
+          const d = i + 1;
+          const part = total ? Math.max(0, Math.min(1, fill - i)) : 0;
           return (
-            <button key={m.month} type="button" onClick={() => go('calendar', { calView: 'month', month: m.month })} className={`rounded-xl border bg-surface p-3 text-left transition-[border-color,transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/40 ${m.month === today.slice(0, 7) ? 'border-accent/60 hover:border-accent' : 'border-line/60 hover:border-faint'}`}>
-              <div className="flex items-baseline justify-between">
-                <span className="text-[14px] font-semibold">{Number(m.month.slice(5))}월</span>
-                <span className="tabular text-[11px] text-muted">완료 {m.done}</span>
-              </div>
-              <div className="mt-2 grid grid-cols-7 gap-[3px]">
-                {WEEK.map((w) => (
-                  <span key={w} className="text-center text-[8px] text-faint">
-                    {w}
-                  </span>
-                ))}
-                {days.map((d) => {
-                  const n = yearView.doneByDate[d] ?? 0;
-                  const inMonth = d.startsWith(m.month);
-                  return (
-                    <span
-                      key={d}
-                      title={inMonth ? `${parseD(d).getDate()}일 완료 ${n}` : ''}
-                      className={`aspect-square rounded-[3px] ${!inMonth ? 'opacity-0' : n ? 'bg-ok' : 'bg-ink/[0.07]'} ${d === today ? 'ring-1 ring-accent' : ''}`}
-                      style={n && inMonth ? { opacity: 0.25 + 0.75 * (n / max) } : undefined}
-                    />
-                  );
-                })}
-              </div>
-              <div className="mt-3 text-[11px] text-muted">{m.goals.total ? `목표 ${m.goals.done}/${m.goals.total}` : '목표 없음'}</div>
-              {m.goals.total > 0 && <Progress value={m.goals.ratio ?? 0} tone="ok" className="mt-1" />}
-            </button>
+            <span
+              key={d}
+              className={`ycal-cell relative aspect-square overflow-hidden rounded-[2px] ${total ? '' : 'opacity-50'}`}
+              data-on={part >= 1 ? '' : undefined}
+            >
+              {part > 0 && part < 1 && <span className="gauge-fill absolute inset-y-0 left-0" style={{ width: `${part * 100}%` }} />}
+            </span>
           );
         })}
       </div>
-    </div>
+    </button>
   );
 }

@@ -1,17 +1,18 @@
 import type { Weather } from '@shared/api';
+import { RollNumber } from './Motion';
 
 /** WMO 날씨 코드 → 이름, 그림 종류 */
 export function weatherInfo(code: number, isDay: boolean): { label: string; kind: 'sun' | 'moon' | 'partly' | 'cloud' | 'fog' | 'rain' | 'snow' | 'storm' } {
-  if (code === 0) return { label: '맑음', kind: isDay ? 'sun' : 'moon' };
-  if (code <= 2) return { label: code === 1 ? '대체로 맑음' : '구름 조금', kind: 'partly' };
-  if (code === 3) return { label: '흐림', kind: 'cloud' };
-  if (code === 45 || code === 48) return { label: '안개', kind: 'fog' };
-  if (code >= 51 && code <= 57) return { label: '이슬비', kind: 'rain' };
-  if (code >= 61 && code <= 67) return { label: '비', kind: 'rain' };
-  if (code >= 71 && code <= 77) return { label: '눈', kind: 'snow' };
-  if (code >= 80 && code <= 82) return { label: '소나기', kind: 'rain' };
-  if (code === 85 || code === 86) return { label: '눈 소나기', kind: 'snow' };
-  if (code >= 95) return { label: '뇌우', kind: 'storm' };
+  if (code === 0) return { label: 'Clear', kind: isDay ? 'sun' : 'moon' };
+  if (code <= 2) return { label: code === 1 ? 'Mostly clear' : 'Partly cloudy', kind: 'partly' };
+  if (code === 3) return { label: 'Cloudy', kind: 'cloud' };
+  if (code === 45 || code === 48) return { label: 'Fog', kind: 'fog' };
+  if (code >= 51 && code <= 57) return { label: 'Drizzle', kind: 'rain' };
+  if (code >= 61 && code <= 67) return { label: 'Rain', kind: 'rain' };
+  if (code >= 71 && code <= 77) return { label: 'Snow', kind: 'snow' };
+  if (code >= 80 && code <= 82) return { label: 'Showers', kind: 'rain' };
+  if (code === 85 || code === 86) return { label: 'Snow showers', kind: 'snow' };
+  if (code >= 95) return { label: 'Thunderstorm', kind: 'storm' };
   return { label: '—', kind: 'cloud' };
 }
 
@@ -62,23 +63,23 @@ export function WeatherBlock({ weather, error, onRetry, onOpenSettings }: { weat
   if (!weather) {
     return (
       <button type="button" onClick={error ? onRetry : onOpenSettings} className="w-full text-left text-[11px] text-faint hover:text-muted">
-        {error ? `날씨를 못 불러옴 · 다시 시도` : '날씨 불러오는 중…'}
+        {error ? 'Weather unavailable · Retry' : 'Loading weather…'}
       </button>
     );
   }
   const info = weatherInfo(weather.code, weather.isDay);
   return (
-    <button type="button" onClick={onOpenSettings} title={`${weather.place} · 체감 ${weather.feels}° · 지역 바꾸기`} className="flex w-full items-center gap-3 text-left">
+    <button type="button" onClick={onOpenSettings} title={`${weather.place} · feels like ${weather.feels}° · change location`} className="flex w-full items-center gap-3 text-left">
       <span className="text-ink">
         <WeatherIcon kind={info.kind} size={30} />
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-1.5">
-          <span className="tabular text-[22px] leading-none font-light tracking-tight">{weather.temp}°</span>
+          <span className="tabular text-[22px] leading-none font-light tracking-tight">{weather.temp < 0 && '-'}<RollNumber value={Math.abs(weather.temp)} />°</span>
           <span className="truncate text-[12px] text-muted">{info.label}</span>
         </span>
         <span className="tabular mt-1 block truncate text-[10.5px] text-faint">
-          {weather.place} · {weather.max}° / {weather.min}°{weather.rain !== null ? ` · 비 ${weather.rain}%` : ''}
+          {weather.place} · {weather.max}° / {weather.min}°{weather.rain !== null ? ` · rain ${weather.rain}%` : ''}
         </span>
       </span>
     </button>
