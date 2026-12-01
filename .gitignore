@@ -9,3 +9,6 @@ release/
 !.vscode/extensions.json
 .DS_Store
 coverage/
+
+# 개인 테스트 볼트 (실제 일정이 들어갈 수 있음)
+vault-test/
