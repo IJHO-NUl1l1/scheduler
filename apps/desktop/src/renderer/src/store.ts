@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { DayView, GoalProgress, Item, MonthSummary, YearView } from '@scheduler/core';
-import type { AppState, ChatEvent, ChatMode, DashLayout, HomeData, OpResult, Ops, Prefs, TurnUsage, UsageSummary, Weather } from '@shared/api';
+import type { AppState, AuthState, ChatEvent, ChatMode, DashLayout, HomeData, OpResult, Ops, Prefs, TurnUsage, UsageSummary, Weather } from '@shared/api';
 import { defaultLayout, migrate } from './widgets/layout';
 import { addDaysStr, addMonths, monthDays, todayStr, weekStartOf } from './lib';
 
@@ -71,6 +71,7 @@ interface Store {
   /** 테마 인트로가 화면을 덮고 있는 동안: 뒤에서 도는 애니메이션(눈·사이드바 트리)을 멈춘다 */
   introOn: boolean;
   prefs: Prefs | null;
+  auth: AuthState;
   weather: Weather | null;
   weatherError: string | null;
   settingsOpen: boolean;
@@ -103,6 +104,8 @@ interface Store {
   setLayout(fn: (l: DashLayout) => DashLayout): void;
   setEditLayout(v: boolean): void;
   setPrefs(patch: Partial<Prefs>): Promise<void>;
+  signIn(): Promise<void>;
+  signOut(): Promise<void>;
   loadWeather(force?: boolean): Promise<void>;
   setSettingsOpen(v: boolean): void;
 
@@ -206,6 +209,7 @@ export const useStore = create<Store>((set, get) => ({
   editLayout: false,
   introOn: false,
   prefs: null,
+  auth: { email: null },
   weather: null,
   weatherError: null,
   settingsOpen: false,
@@ -241,8 +245,8 @@ export const useStore = create<Store>((set, get) => ({
   usage: null,
 
   async init() {
-    const [app, prefs] = await Promise.all([api().getState(), api().getPrefs()]);
-    set({ app, prefs });
+    const [app, prefs, auth] = await Promise.all([api().getState(), api().getPrefs(), api().getAuth()]);
+    set({ app, prefs, auth });
     if (app.vault) {
       const saved = await api().getLayout();
       set({ layout: migrate(saved) });
@@ -308,6 +312,20 @@ export const useStore = create<Store>((set, get) => ({
     set({ prefs, app });
     if (patch.weatherCity !== undefined) void get().loadWeather(true);
     void get().load();
+  },
+  async signIn() {
+    try {
+      set({ auth: await api().signIn() });
+    } catch (e) {
+      get().toast({ kind: 'error', message: cleanError(e) });
+    }
+  },
+  async signOut() {
+    try {
+      set({ auth: await api().signOut() });
+    } catch (e) {
+      get().toast({ kind: 'error', message: cleanError(e) });
+    }
   },
   async loadWeather(force = false) {
     try {

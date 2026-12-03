@@ -1,6 +1,6 @@
 # Scheduler
 
-md 파일 기반 설치형 플래너. 계획은 [docs/PLAN.md](docs/PLAN.md), 파일 형식은 [docs/vault-format.md](docs/vault-format.md), MCP 도구는 [docs/mcp-tools.md](docs/mcp-tools.md).
+md 파일 기반 설치형 플래너. 계획은 [docs/PLAN.md](docs/PLAN.md), 파일 형식은 [docs/vault-format.md](docs/vault-format.md), MCP 도구는 [docs/mcp-tools.md](docs/mcp-tools.md), 동기화(Supabase)는 [docs/sync.md](docs/sync.md).
 
 `plan.md`는 웹 Claude와의 브레인스토밍 원문이다. 참고만 하고 기준으로 삼지 않는다.
 
@@ -10,6 +10,7 @@ md 파일 기반 설치형 플래너. 계획은 [docs/PLAN.md](docs/PLAN.md), �
 - `packages/mcp-server` — stdio MCP 서버. 파일 접근은 core를 통해서만.
 - `apps/desktop` — Electron(main / preload / renderer).
 - `vault-template` — 새 볼트의 초기 파일.
+- `supabase` — 동기화 서버의 표·RLS·함수 (SQL 마이그레이션). 테스트는 Docker 없이 PGlite로 실행.
 
 ## 명령
 
@@ -20,6 +21,7 @@ md 파일 기반 설치형 플래너. 계획은 [docs/PLAN.md](docs/PLAN.md), �
 - 앱 화면 확인(개발용 환경 변수): `PLANNER_VAULT=<볼트>` 저장 설정 대신 이 볼트 사용, `SCHEDULER_SCREENSHOT=<png>` 캡처 후 종료, `SCHEDULER_SCREENSHOT_PRE=<js>` 로드 직후 실행, `SCHEDULER_SCREENSHOT_DELAY`, `SCHEDULER_SCREENSHOT_SCROLL`. `SCHEDULER_USER_DATA=<폴더>` 별도 데이터 폴더(실행 중인 앱과 안 겹치게). `SCHEDULER_WINDOW=1920x1080` 창 크기(자동 확대 확인). 캡처 실행은 창을 띄우지 않고 오프스크린으로 그린다. `ELECTRON_RUN_AS_NODE`는 지우고 실행
 - 앱 아이콘: `pnpm icon` (= `apps/desktop/scripts/make-icon.py`, Pillow). 그림은 이 스크립트에서만 바꾼다. 창·작업 표시줄·트레이(`resources/`)와 설치 파일 exe·바로가기·탐색기(`build/icon.ico`, desktop package.json `build` 설정)가 모두 이 결과물을 쓴다. 개발 실행(`pnpm dev`)은 node_modules의 electron.exe라 탐색기 아이콘은 설치본에서만 바뀐다
 - desktop 테스트: `pnpm --filter @scheduler/desktop test` (대시보드 격자 계산)
+- 동기화 DB 변경: `supabase/migrations/`에 새 파일 추가 → `pnpm --filter @scheduler/supabase test` → `npx supabase db push --remote` (실제 서버에 적용됨). 이미 적용한 마이그레이션 파일은 고치지 않는다
 - renderer는 `@scheduler/core/pure`만 import (node 모듈 없는 순수 함수)
 
 ## 규칙

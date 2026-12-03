@@ -37,6 +37,12 @@ export interface DashLayout {
   widgets: GridWidget[];
 }
 
+/** 로그인 상태. 토큰은 main 밖으로 나가지 않는다 */
+export interface AuthState {
+  /** 로그인하지 않았으면 null */
+  email: string | null;
+}
+
 /** 이 PC의 화면 설정 */
 export interface Prefs {
   clockStyle: 'digital' | 'analog';
@@ -153,6 +159,11 @@ export interface PlannerApi {
   setPrefs(patch: Partial<Prefs>): Promise<Prefs>;
   getWeather(force?: boolean): Promise<Weather>;
   previewAlert(): Promise<void>;
+
+  getAuth(): Promise<AuthState>;
+  signIn(): Promise<AuthState>;
+  signOut(): Promise<AuthState>;
+  onAuthChanged(cb: (s: AuthState) => void): () => void;
 }
 
 /** IPC 채널 이름 */
@@ -176,4 +187,8 @@ export const CH = {
   getPrefs: 'prefs:get',
   setPrefs: 'prefs:set',
   getWeather: 'weather:get',
+  getAuth: 'auth:get',
+  signIn: 'auth:signIn',
+  signOut: 'auth:signOut',
+  authChanged: 'auth:changed',
 } as const;

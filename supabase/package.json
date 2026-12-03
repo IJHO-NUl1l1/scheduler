@@ -1,0 +1,13 @@
+{
+  "name": "@scheduler/supabase",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.5.17",
+    "@scheduler/core": "workspace:*",
+    "vitest": "^5.1.1"
+  }
+}

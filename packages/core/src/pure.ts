@@ -5,3 +5,4 @@ export * from './parse/line.js';
 export * from './quickadd.js';
 export * from './time.js';
 export * from './holidays.js';
+export * from './sync/merge.js';

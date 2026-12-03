@@ -75,10 +75,9 @@
 - [ ] 시간대 테마, 현재 시각 라인, 마감 지난 항목 강조
 - [ ] AI 변경 표시 (최근 외부 변경 배지 / diff)
 
-## 5. git 동기화
+## 5. 동기화 (Supabase)
 
-- [ ] simple-git: 시작 시·주기적 pull, 저장 시 commit, 일정 간격 push
-- [ ] 충돌 감지와 알림, 동기화 상태 표시
+작업 목록은 [sync.md](sync.md#작업)에서 관리한다. git 동기화는 [0002](decisions/0002-supabase-sync.md)로 대체됨.
 
 ## 6. 3순위 AI (웹 복사·붙여넣기)
 

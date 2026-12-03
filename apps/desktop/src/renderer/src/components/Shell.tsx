@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Clock } from './Clock';
 import { WeatherBlock } from './WeatherView';
 import { useTheme } from '../themes';
@@ -158,6 +158,9 @@ export function SettingsDialog() {
           </button>
         </header>
         <div className="max-h-[72vh] space-y-5 overflow-y-auto px-5 py-5">
+          <SettingRow label="Account">
+            <Account />
+          </SettingRow>
           <SettingRow label="Clock">
             <div className="flex gap-2">
               {(['digital', 'analog'] as const).map((st) => (
@@ -267,6 +270,40 @@ export function SettingsDialog() {
           </SettingRow>
         </div>
       </div>
+    </div>
+  );
+}
+
+function Account() {
+  const { auth, signIn, signOut } = useStore();
+  const [waiting, setWaiting] = useState(false);
+  // 다시 열면 앞의 시도가 취소로 끝난다. 마지막 시도가 끝났을 때만 대기를 푼다
+  const attempt = useRef(0);
+  const button = 'shrink-0 rounded-lg bg-surface-2 px-3 py-1.5 text-[12px] text-muted hover:text-ink';
+  if (auth.email) {
+    return (
+      <div className="flex items-center gap-2">
+        <span className="min-w-0 flex-1 truncate text-[13px]">{auth.email}</span>
+        <button type="button" onClick={() => void signOut()} className={button}>
+          Sign out
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="flex items-center gap-2">
+      <span className="flex-1 text-[12px] text-muted">{waiting ? '브라우저에서 로그인을 마쳐 주세요' : '로그인하지 않아도 이 PC에서 그대로 쓸 수 있어요'}</span>
+      <button
+        type="button"
+        onClick={() => {
+          const n = ++attempt.current;
+          setWaiting(true);
+          void signIn().finally(() => n === attempt.current && setWaiting(false));
+        }}
+        className={button}
+      >
+        {waiting ? 'Open again' : 'Sign in with Google'}
+      </button>
     </div>
   );
 }

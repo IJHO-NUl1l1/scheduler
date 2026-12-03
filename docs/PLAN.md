@@ -21,7 +21,7 @@
 | 항목 | 결정 | 이유 |
 |---|---|---|
 | 원본 데이터 | 볼트 폴더의 `.md` 파일 | Claude가 바로 읽고 씀, git과 잘 맞음, 앱이 없어도 데이터가 남음 |
-| 동기화 | 볼트를 private git repo로 관리, 앱이 commit/pull/push | 무료, 이력과 되돌리기, Obsidian Sync 불필요 |
+| 동기화 | Supabase(로그인 + 항목 단위 행), 데스크톱 md는 로컬 작업본 ([sync.md](sync.md), 0002) | 배포용 앱에서 로그인만으로 동기화, 모바일·구글 캘린더로 확장 가능. git 방식(0001)은 대체됨 |
 | 데스크톱 셸 | Electron + electron-vite | Node만으로 파일·git·MCP를 모두 처리 |
 | 프론트 | React + TypeScript + Vite + Tailwind + zustand | Next.js는 SSR이 필요 없어서 제외 |
 | AI 1순위 | **앱 내장 채팅** → 설치된 Claude Code(`claude -p`)를 앱이 실행, planner MCP 연결 | 화면 하나에서 끝남. 사용자의 Claude Code 구독 로그인 사용 (2026-11-25 동작 확인) |
@@ -93,7 +93,7 @@ packages/core/src/
 | 2 | MCP 서버 | `@modelcontextprotocol/sdk`로 [mcp-tools.md](mcp-tools.md)의 도구 구현, Claude Desktop 설정에 연결 | filesystem MCP를 빼고 전용 MCP만으로 일상 관리 가능 |
 | 3 | 데스크톱 MVP | electron-vite 초기화, 볼트 선택, Todo, 일간·월간 뷰, chokidar 자동 갱신 | 앱과 Claude가 같은 파일을 동시에 써도 화면이 맞게 갱신 |
 | 4 | UI 확장 | react-grid-layout 위젯, dnd-kit 카드 정렬, 연간 뷰, 시간대 테마·진행률, AI 변경 표시 | 레이아웃 저장·복원 |
-| 5 | git 동기화 | simple-git: 시작·주기적 pull, 저장 시 commit, 일정 간격 push, 충돌 알림 | 집·회사에서 같은 데이터 |
+| 5 | 동기화 | Supabase 로그인, 항목 단위 push/pull, 필드 묶음별 병합 ([sync.md](sync.md)) | 집·회사에서 같은 데이터 |
 | 6 | 2순위 AI | "Claude에게 요청" 프롬프트 복사, 붙여넣기 가져오기 + 미리보기 | 웹 Claude 결과를 앱에 반영 |
 | 7 | 배포 | electron-builder(NSIS, portable), electron-updater + GitHub Releases, GitHub Actions, MCP는 `.mcpb`로 패키징 | `.exe` 설치·자동 업데이트 동작 |
 

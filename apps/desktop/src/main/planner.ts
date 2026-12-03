@@ -133,6 +133,13 @@ export class PlannerService {
     return job;
   }
 
+  /** 다른 작업과 겹치지 않게 실행. 되돌리기 기록은 남기지 않는다 (동기화용) */
+  exclusive<T>(fn: () => Promise<T>): Promise<T> {
+    const job = this.queue.then(fn);
+    this.queue = job.catch(() => undefined);
+    return job;
+  }
+
   /** 되돌리기. 그 사이 파일이 다른 곳에서 바뀌었으면 거부한다 */
   undo(id: string): Promise<void> {
     const job = this.queue.then(async () => {

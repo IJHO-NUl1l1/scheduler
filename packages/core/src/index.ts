@@ -11,3 +11,5 @@ export * from './time.js';
 export * from './render.js';
 export * from './quickadd.js';
 export * from './holidays.js';
+export * from './sync/merge.js';
+export * from './sync/convert.js';

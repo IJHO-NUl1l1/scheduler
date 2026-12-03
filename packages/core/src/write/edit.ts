@@ -64,33 +64,28 @@ export function appendToSection(
   return out;
 }
 
-function formatYamlScalar(value: string): string {
-  return YAML.stringify(value, { lineWidth: 0 }).trimEnd();
-}
-
 /**
  * frontmatter의 한 필드만 바꾼다. 값이 undefined면 그 필드 줄을 지운다.
- * 한 줄짜리 스칼라 필드만 다룬다.
  */
-export function setFrontmatterField(doc: ParsedDocument, key: string, value: string | undefined): string[] {
+export function setFrontmatterField(doc: ParsedDocument, key: string, value: unknown): string[] {
   const lines = [...doc.lines];
-  const line = value === undefined ? undefined : `${key}: ${formatYamlScalar(value)}`;
+  const field = value === undefined ? undefined : YAML.stringify({ [key]: value }, { lineWidth: 0 }).trimEnd().split('\n');
   const keyRe = new RegExp(`^${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*:`);
 
   if (!doc.frontmatterRange) {
-    if (line === undefined) return lines;
-    return ['---', line, '---', ...lines];
+    if (!field) return lines;
+    return ['---', ...field, '---', ...lines];
   }
   const [s, e] = doc.frontmatterRange;
   for (let i = s + 1; i < e; i++) {
     if (keyRe.test(lines[i] ?? '')) {
-      // 여러 줄 값(들여쓴 다음 줄들)도 함께 교체
+      // 여러 줄 값(들여쓴 줄, 들여쓰지 않은 목록)도 함께 교체
       let j = i + 1;
-      while (j < e && /^\s+\S/.test(lines[j] ?? '')) j++;
-      return replaceLines(lines, i, j, line === undefined ? [] : [line]);
+      while (j < e && /^(\s+\S|- )/.test(lines[j] ?? '')) j++;
+      return replaceLines(lines, i, j, field ?? []);
     }
   }
-  if (line === undefined) return lines;
-  lines.splice(e, 0, line);
+  if (!field) return lines;
+  lines.splice(e, 0, ...field);
   return lines;
 }

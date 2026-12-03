@@ -1,18 +1,22 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, shell, Tray } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, powerMonitor, shell, Tray } from 'electron';
 import appIconPng from '../../resources/icon.png?asset';
 import trayPng from '../../resources/tray.png?asset';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { VaultError } from '@scheduler/core';
+import { VaultError, type Vault } from '@scheduler/core';
 import { CH, type AppState, type ChatMode, type Ops, type Prefs, type Queries, type VaultChange } from '../shared/api';
 import { getWeather, setWeatherCity } from './weather';
 import { makeOps, makeQueries } from './handlers';
 import { AlertScheduler } from './alerts';
+import { AuthService } from './auth';
+import { tokenStore } from './token-store';
 import { ClaudeChat } from './claude';
 import { PlannerService } from './planner';
-import { loadSettings, saveSettings } from './settings';
+import { dataDir, loadSettings, saveSettings } from './settings';
+import { SyncEngine } from './sync';
+import { supabaseRemote } from './sync-remote';
 import { NATIVE_THEMES } from '../shared/themes';
 
 app.setName('Scheduler');
@@ -25,6 +29,9 @@ const MCP_ENTRY = path.resolve(here, '../../../../packages/mcp-server/dist/index
 let win: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let quitting = false;
+/** 암호화 저장소를 쓰므로 app ready 뒤에 만든다 */
+let auth: AuthService;
+let sync: { engine: SyncEngine; user: string; vault: Vault } | null = null;
 
 const send = (channel: string, payload: unknown) => win?.webContents.send(channel, payload);
 
@@ -32,6 +39,7 @@ const planner = new PlannerService((change: VaultChange) => {
   chat.markDirty();
   send(CH.vaultChanged, change);
   void alerts.tick();
+  sync?.engine.changed();
 });
 const chat = new ClaudeChat(() => planner.vault, MCP_ENTRY, (e) => send(CH.chatEvent, e));
 const alerts = new AlertScheduler(() => planner.vault, () => showWindow());
@@ -39,6 +47,26 @@ const alerts = new AlertScheduler(() => planner.vault, () => showWindow());
 function vaultOrThrow() {
   if (!planner.vault) throw new VaultError('볼트가 열려 있지 않음');
   return planner.vault;
+}
+
+/** 로그인 상태나 볼트가 바뀌면 동기화를 새로 시작하거나 멈춘다 */
+async function updateSync(): Promise<void> {
+  // 화면 확인용 실행과, 평소 데이터 폴더로 다른 볼트를 잠깐 연 경우는 동기화하지 않는다
+  if (process.env['SCHEDULER_SCREENSHOT'] || (process.env['PLANNER_VAULT'] && !process.env['SCHEDULER_USER_DATA'])) return;
+  const user = (await auth.user())?.id;
+  const vault = planner.vault;
+  if (sync && sync.user === user && sync.vault === vault) return;
+  sync?.engine.stop();
+  sync = null;
+  if (!user || !vault) return;
+  const engine = new SyncEngine({
+    vault,
+    dir: path.join(dataDir(), 'sync', user),
+    remote: supabaseRemote(auth.client, user),
+    exclusive: (fn) => planner.exclusive(fn),
+  });
+  sync = { engine, user, vault };
+  await engine.start();
 }
 
 function showWindow(): void {
@@ -177,6 +205,7 @@ function registerIpc(): void {
     planner.open(dir);
     saveSettings({ vault: dir });
     chat.reset('볼트를 바꿔서 새 대화');
+    void updateSync();
     void alerts.tick();
     return dir;
   });
@@ -233,6 +262,14 @@ function registerIpc(): void {
   handle(CH.getWeather, (force?: boolean) => getWeather(force));
   handle(CH.previewAlert, () => alerts.preview());
 
+  handle(CH.getAuth, () => auth.state());
+  handle(CH.signIn, async () => {
+    const s = await auth.signIn();
+    if (s.email) showWindow();
+    return s;
+  });
+  handle(CH.signOut, () => auth.signOut());
+
   handle(CH.chatSend, (text: string, mode: ChatMode) => {
     void chat.send(text, mode);
   });
@@ -273,6 +310,15 @@ void acquireSingleInstance().then((gotLock) => {
   void app.whenReady().then(() => {
     // 설치 파일(electron-builder appId)과 같아야 작업 표시줄·바로가기 아이콘이 한 앱으로 묶인다
     app.setAppUserModelId('com.scheduler.desktop');
+    auth = new AuthService({
+      store: tokenStore,
+      openUrl: (url) => shell.openExternal(url),
+      onChange: (s) => {
+        send(CH.authChanged, s);
+        void updateSync();
+      },
+    });
+    powerMonitor.on('resume', () => void sync?.engine.sync());
     registerIpc();
     const s = loadSettings();
     // 개발용: PLANNER_VAULT가 있으면 저장된 설정 대신 그 볼트를 연다 (설정에는 저장하지 않음)
@@ -285,6 +331,7 @@ void acquireSingleInstance().then((gotLock) => {
         saveSettings({ vault: null });
       }
     }
+    void updateSync();
     chat.checkInstall();
     createWindow();
     createTray();
@@ -319,6 +366,8 @@ void acquireSingleInstance().then((gotLock) => {
     quitting = true;
     chat.cancel();
     alerts.stop();
+    sync?.engine.stop();
+    auth?.dispose();
     planner.close();
   });
   app.on('window-all-closed', () => {
