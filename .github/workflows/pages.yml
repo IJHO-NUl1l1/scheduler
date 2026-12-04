@@ -1,4 +1,4 @@
-# site/ 를 https://ijho-nul1l1.github.io/scheduler 에 올린다 (처리방침, 약관)
+# site/ 를 https://ijho-nul1l1.github.io/scheduler 에 올린다 (처리방침, 약관). 안 돌면 Actions → pages → Run workflow
 name: pages
 on:
   push:
