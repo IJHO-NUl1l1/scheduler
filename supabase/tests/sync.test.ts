@@ -192,10 +192,20 @@ describe('권한', () => {
     await expect(as(B, `insert into devices (id, user_id, name, platform) values ($1, $2, 'x', 'x')`, [PC2, A])).rejects.toThrow(/row-level security/);
   });
 
-  it('계정을 지우면 데이터도 지워진다', async () => {
-    await push(A, [newItem('aaa111')]);
-    await db.query('delete from auth.users where id = $1', [A]);
-    expect((await db.query('select * from items')).rows).toEqual([]);
+  it('탈퇴하면 본인의 데이터와 기록만 모두 지워진다', async () => {
+    for (const u of [A, B]) {
+      await push(u, [newItem('aaa111'), { table: 'day_notes', scope: 'day', scope_key: 'x', memo: 'm', clocks: { memo: at(0) } }]);
+      await as(u, `insert into devices (id, name, platform) values ($1, 'PC', 'windows')`, [u]);
+      await db.query('insert into auth.flow_state values ($1)', [u]);
+      await db.query('insert into auth.audit_log_entries values ($1)', [JSON.stringify({ actor_id: u })]);
+    }
+    await expect(as(null, 'select delete_account()')).rejects.toThrow(/permission denied/);
+    await as(A, 'select delete_account()');
+    for (const t of ['auth.users', 'items', 'day_notes', 'devices', 'auth.flow_state', 'auth.audit_log_entries', 'realtime.messages']) {
+      const rows = JSON.stringify((await db.query(`select * from ${t}`)).rows);
+      expect([t, rows.includes(A), rows.includes(B)]).toEqual([t, false, true]);
+    }
+    await db.exec('delete from auth.flow_state; delete from auth.audit_log_entries');
   });
 });
 

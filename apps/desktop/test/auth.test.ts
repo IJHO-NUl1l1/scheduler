@@ -25,7 +25,8 @@ function setup(browser: (callback: string) => unknown, disk: { text: string | nu
     onChange: (s) => changes.push(s),
     fetch: async (input, init) => {
       const url = String(input);
-      if (url.includes('/logout')) return new Response(null, { status: 204 });
+      if (url.includes('/logout')) return json({ code: 'user_not_found' }, 403);
+      if (url.includes('/rpc/delete_account')) return new Response(null, { status: 204 });
       const body = JSON.parse(String(init?.body)) as { auth_code: string; code_verifier: string };
       if (body.auth_code !== 'good' || !body.code_verifier) return json({ code: 'bad', msg: 'invalid code' }, 400);
       return json({
@@ -51,6 +52,13 @@ it('로그인하고, 다시 켜도 유지되고, 로그아웃하면 토큰이 �
   const again = setup(() => {}, disk);
   expect(await again.auth.state()).toEqual({ email: 'me@example.com' });
   expect(await again.auth.signOut()).toEqual({ email: null });
+  expect(disk.text).not.toContain('r1');
+});
+
+it('탈퇴하면 로그아웃되고 토큰이 지워진다', async () => {
+  const { auth, disk } = setup((cb) => fetch(`${cb}?code=good`));
+  await auth.signIn();
+  expect(await auth.deleteAccount()).toEqual({ email: null });
   expect(disk.text).not.toContain('r1');
 });
 

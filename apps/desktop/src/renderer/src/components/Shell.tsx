@@ -3,6 +3,7 @@ import { Clock } from './Clock';
 import { WeatherBlock } from './WeatherView';
 import { useTheme } from '../themes';
 import { FONTS } from '@shared/themes';
+import type { SyncStatus } from '@shared/api';
 import { useStore, type Tab } from '../store';
 import { WEEK, dayInfo, parseD, todayStr, useNow, MONTH, MONTH_LONG, WEEK_LONG } from '../lib';
 import { Icon, type IconName } from './ui';
@@ -120,6 +121,7 @@ export function Sidebar() {
       {Feature && <Feature />}
 
       <div className="mt-auto space-y-px border-t border-line pt-3">
+        <SyncRow />
         <button
           type="button"
           onClick={() => setChatOpen(!chatOpen)}
@@ -153,6 +155,7 @@ export function SettingsDialog() {
       <div className="w-[440px] rounded-2xl border border-line bg-surface shadow-2xl shadow-black/60" onClick={(e) => e.stopPropagation()}>
         <header className="flex items-center border-b border-line px-5 py-3.5">
           <h2 className="text-[14px] font-semibold">Settings</h2>
+          <span className="ml-2 text-[11px] text-faint">v{app?.version}</span>
           <button type="button" onClick={() => setSettingsOpen(false)} className="ml-auto text-faint hover:text-ink" aria-label="닫기">
             <Icon name="close" size={15} />
           </button>
@@ -274,36 +277,105 @@ export function SettingsDialog() {
   );
 }
 
+/** 동기화 상태 한마디. 잠깐 맞추는 동안은 마지막 시각을 그대로 보여 깜빡이지 않게 한다 */
+function syncText(s: SyncStatus): string {
+  if (s.state === 'offline') return 'Offline';
+  if (s.state === 'error') return 'Error';
+  if (s.state === 'other-vault') return 'Paused';
+  return s.at ? new Date(s.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : 'Syncing…';
+}
+
+/** 사이드바: 마지막으로 맞춘 시각. 누르면 지금 동기화 */
+function SyncRow() {
+  const { sync, setSettingsOpen } = useStore();
+  if (!sync) return null;
+  const bad = sync.state === 'error' || sync.state === 'other-vault';
+  return (
+    <button
+      type="button"
+      title={bad ? sync.message : 'Sync now'}
+      onClick={() => (bad ? setSettingsOpen(true) : void window.planner.syncNow())}
+      className="flex w-full items-center gap-3 rounded-md py-2 pr-2 pl-3 text-[13px] text-muted hover:text-ink"
+    >
+      <Icon name="sync" size={15} className="text-faint" />
+      Sync
+      <span className={`tabular ml-auto text-[10.5px] ${bad ? 'text-warn' : 'text-faint'}`}>{syncText(sync)}</span>
+    </button>
+  );
+}
+
+const SITE = 'https://ijho-nul1l1.github.io/scheduler';
+
 function Account() {
-  const { auth, signIn, signOut } = useStore();
+  const { auth, sync, account, ask } = useStore();
   const [waiting, setWaiting] = useState(false);
   // 다시 열면 앞의 시도가 취소로 끝난다. 마지막 시도가 끝났을 때만 대기를 푼다
   const attempt = useRef(0);
   const button = 'shrink-0 rounded-lg bg-surface-2 px-3 py-1.5 text-[12px] text-muted hover:text-ink';
-  if (auth.email) {
-    return (
-      <div className="flex items-center gap-2">
-        <span className="min-w-0 flex-1 truncate text-[13px]">{auth.email}</span>
-        <button type="button" onClick={() => void signOut()} className={button}>
-          Sign out
-        </button>
-      </div>
-    );
-  }
+  const link = 'text-[11px] text-faint hover:text-ink';
+  const remove = async () => {
+    const ok = await ask({
+      title: '계정을 삭제할까요?',
+      body: '서버에 있는 할 일, 메모, 계정 정보가 모두 지워지고 되돌릴 수 없어요. 이 PC의 볼트 파일은 남아요.',
+      ok: '모두 삭제',
+      cancel: '취소',
+      danger: true,
+    });
+    if (ok) await account('deleteAccount');
+  };
+  const useThisVault = async () => {
+    const ok = await ask({ title: '이 폴더와 동기화할까요?', body: '서버에 있는 할 일과 이 폴더의 할 일을 합쳐요.', ok: '합치기', cancel: '취소' });
+    if (ok) await window.planner.syncThisVault();
+  };
   return (
-    <div className="flex items-center gap-2">
-      <span className="flex-1 text-[12px] text-muted">{waiting ? '브라우저에서 로그인을 마쳐 주세요' : '로그인하지 않아도 이 PC에서 그대로 쓸 수 있어요'}</span>
-      <button
-        type="button"
-        onClick={() => {
-          const n = ++attempt.current;
-          setWaiting(true);
-          void signIn().finally(() => n === attempt.current && setWaiting(false));
-        }}
-        className={button}
-      >
-        {waiting ? 'Open again' : 'Sign in with Google'}
-      </button>
+    <div className="space-y-2">
+      <div className="flex items-center gap-2">
+        {auth.email ? (
+          <>
+            <span className="min-w-0 flex-1 truncate text-[13px]">{auth.email}</span>
+            <button type="button" onClick={() => void account('signOut')} className={button}>
+              Sign out
+            </button>
+          </>
+        ) : (
+          <>
+            <span className="flex-1 text-[12px] text-muted">{waiting ? '브라우저에서 로그인을 마쳐 주세요' : '로그인하면 다른 기기와 동기화돼요'}</span>
+            <button
+              type="button"
+              onClick={() => {
+                const n = ++attempt.current;
+                setWaiting(true);
+                void account('signIn').finally(() => n === attempt.current && setWaiting(false));
+              }}
+              className={button}
+            >
+              {waiting ? 'Open again' : 'Sign in with Google'}
+            </button>
+          </>
+        )}
+      </div>
+      {sync?.state === 'other-vault' && (
+        <div className="flex items-center gap-2">
+          <span className="flex-1 text-[12px] text-muted">이 계정은 다른 폴더와 동기화 중이에요: {sync.message}</span>
+          <button type="button" onClick={() => void useThisVault()} className={button}>
+            Sync this folder
+          </button>
+        </div>
+      )}
+      {sync?.state === 'error' && <p className="text-[12px] text-warn">동기화하지 못했어요. 잠시 뒤 다시 시도해요. ({sync.message})</p>}
+      <div className="flex gap-3">
+        <a href={`${SITE}/privacy`} target="_blank" rel="noreferrer" className={link}>
+          개인정보처리방침
+        </a>
+        <a href={`${SITE}/terms`} target="_blank" rel="noreferrer" className={link}>
+          이용약관
+        </a>
+        {auth.email && (
+          <button type="button" onClick={() => void remove()} className={`${link} ml-auto`}>
+            계정 삭제
+          </button>
+        )}
+      </div>
     </div>
   );
 }

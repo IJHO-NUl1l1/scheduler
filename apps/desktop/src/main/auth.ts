@@ -3,14 +3,15 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { AuthState } from '../shared/api';
 
 // 공개 키라서 앱에 들어가도 된다. 데이터는 RLS가 막는다
-const SUPABASE_URL = 'https://iubvbopskjudlazgpjhb.supabase.co';
-const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_ycGSMMdMVarICmw3NbXdbg_4slVN46L';
+const SUPABASE_URL = 'https://ohbrjwbdhcjpmdfckhvt.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_k9OE7qkYPgojWsGxtdvB8Q_5hOXY6Kl';
 
 // Supabase의 Redirect URLs에 등록한 주소와 같아야 한다
 const PORT = 53682;
 const REDIRECT = `http://127.0.0.1:${PORT}/callback`;
 const SIGN_IN_TIMEOUT = 5 * 60_000;
-const SESSION_KEY = 'session';
+// 서버가 바뀌면 예전 서버의 로그인 정보를 쓰지 않는다
+const SESSION_KEY = new URL(SUPABASE_URL).hostname;
 
 /** 토큰 보관소. 실제 앱은 암호화 파일(token-store.ts) */
 export interface TokenStore {
@@ -102,6 +103,16 @@ export class AuthService {
   async signOut(): Promise<AuthState> {
     const { error } = await this.client.auth.signOut({ scope: 'local' });
     if (error) throw new Error(`로그아웃하지 못했어요: ${error.message}`);
+    return this.state();
+  }
+
+  /** 회원 탈퇴: 서버의 계정과 데이터를 모두 지우고 이 기기에서 로그아웃한다 */
+  async deleteAccount(): Promise<AuthState> {
+    const { error } = await this.client.rpc('delete_account');
+    if (error) throw new Error(`탈퇴하지 못했어요: ${error.message}`);
+    await this.client.auth.signOut({ scope: 'local' });
+    delete this.data[SESSION_KEY];
+    await this.save();
     return this.state();
   }
 

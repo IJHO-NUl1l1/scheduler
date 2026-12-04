@@ -42,7 +42,7 @@ RLS: `user_id = auth.uid()`인 행만 읽기. `items`와 `day_notes` 쓰기는 `
 
 - 채널: `sync:<user_id>`, 비공개 Broadcast, 이벤트 `changed`, 내용 `{ rev, device_id }`
 - 구독: 로그인한 기기의 Electron main. 로그아웃이나 앱 종료 때 해제
-- 받기 시점: 구독 성립·재연결, 다른 기기의 신호, 5분 주기(설정에서 변경)
+- 받기 시점: 구독 성립·재연결, 다른 기기의 신호, 5분 주기
 - 권한: `realtime.messages` select 정책에서 `realtime.topic() = 'sync:' || auth.uid()`
 
 ## 병합
@@ -75,7 +75,10 @@ RLS: `user_id = auth.uid()`인 행만 읽기. `items`와 `day_notes` 쓰기는 `
 - [x] Supabase Auth Google 로그인 구현
 - [x] md ↔ row 변환, HLC 병합 로직 구현
 - [x] outbox push, pull, Realtime 구독 구현
+- [ ] Supabase 서울 리전으로 이전, 이메일 가입 끄기
+- [x] 회원 탈퇴 API·버튼 구현 (계정·데이터 전부 삭제)
+- [x] 개인정보처리방침, 이용약관 작성
+- [ ] electron-builder 설치 파일 빌드, GitHub Releases 배포
 - [ ] 동기화 상태 UI 추가, 기기 2대 충돌 테스트
-- [ ] prod 프로젝트 배포, 계정 삭제 API
 
 나중에: 모바일 앱, 구글 캘린더, 원격 MCP

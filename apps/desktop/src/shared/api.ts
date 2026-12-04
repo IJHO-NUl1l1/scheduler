@@ -14,6 +14,7 @@ export interface ClaudeStatus {
 }
 
 export interface AppState {
+  version: string;
   vault: string | null;
   claude: ClaudeStatus;
   dayStart: string;
@@ -41,6 +42,15 @@ export interface DashLayout {
 export interface AuthState {
   /** 로그인하지 않았으면 null */
   email: string | null;
+}
+
+/** 동기화 상태. 로그인하지 않았으면 null */
+export interface SyncStatus {
+  /** other-vault: 이 계정은 이 PC에서 다른 폴더(message)와 동기화 중 */
+  state: 'syncing' | 'synced' | 'offline' | 'error' | 'other-vault';
+  /** 마지막으로 성공한 시각 */
+  at?: string;
+  message?: string;
 }
 
 /** 이 PC의 화면 설정 */
@@ -163,6 +173,13 @@ export interface PlannerApi {
   getAuth(): Promise<AuthState>;
   signIn(): Promise<AuthState>;
   signOut(): Promise<AuthState>;
+  /** 계정과 서버 데이터를 모두 지운다 */
+  deleteAccount(): Promise<AuthState>;
+  getSync(): Promise<SyncStatus | null>;
+  syncNow(): Promise<void>;
+  /** 지금 연 볼트를 이 계정과 동기화한다 */
+  syncThisVault(): Promise<void>;
+  onSyncChanged(cb: (s: SyncStatus | null) => void): () => void;
   onAuthChanged(cb: (s: AuthState) => void): () => void;
 }
 
@@ -191,4 +208,9 @@ export const CH = {
   signIn: 'auth:signIn',
   signOut: 'auth:signOut',
   authChanged: 'auth:changed',
+  deleteAccount: 'auth:delete',
+  getSync: 'sync:get',
+  syncNow: 'sync:now',
+  syncThisVault: 'sync:thisVault',
+  syncChanged: 'sync:changed',
 } as const;

@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
-import { CH, type AuthState, type ChatEvent, type PlannerApi, type VaultChange } from '../shared/api';
+import { CH, type AuthState, type ChatEvent, type PlannerApi, type SyncStatus, type VaultChange } from '../shared/api';
 
 /** renderer에 노출하는 유일한 통로. Node API는 직접 노출하지 않는다. */
 
@@ -34,6 +34,11 @@ const api: PlannerApi = {
   getAuth: () => ipcRenderer.invoke(CH.getAuth),
   signIn: () => ipcRenderer.invoke(CH.signIn),
   signOut: () => ipcRenderer.invoke(CH.signOut),
+  deleteAccount: () => ipcRenderer.invoke(CH.deleteAccount),
+  getSync: () => ipcRenderer.invoke(CH.getSync),
+  syncNow: () => ipcRenderer.invoke(CH.syncNow),
+  syncThisVault: () => ipcRenderer.invoke(CH.syncThisVault),
+  onSyncChanged: (cb) => subscribe<SyncStatus | null>(CH.syncChanged, cb),
   onAuthChanged: (cb) => subscribe<AuthState>(CH.authChanged, cb),
 };
 

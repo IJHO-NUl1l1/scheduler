@@ -24,6 +24,7 @@ import {
   type ParsedDocument,
   type Vault,
 } from '@scheduler/core';
+import type { SyncStatus } from '../shared/api';
 
 /**
  * 볼트(md)와 서버를 맞춘다. 한 번의 동기화는 항상 같은 순서다.
@@ -42,13 +43,6 @@ export interface SyncRemote {
   pull(since: number): Promise<{ rows: RemoteRow[]; rev: number; more: boolean }>;
   /** 다른 기기의 변경 신호와 (재)연결을 알린다. 돌려주는 함수로 해제 */
   subscribe(device: string, onSignal: () => void): () => void;
-}
-
-export interface SyncStatus {
-  state: 'syncing' | 'synced' | 'offline' | 'error' | 'other-vault';
-  /** 마지막으로 성공한 시각 */
-  at?: string;
-  message?: string;
 }
 
 /** 서버에 닿지 못함 (인터넷 끊김 등) */
@@ -114,11 +108,13 @@ export class SyncEngine {
     await this.sync();
   }
 
-  stop(): void {
+  /** 멈춘다. 하던 동기화가 끝나면 풀린다 */
+  stop(): Promise<void> {
     this.stopped = true;
     clearTimeout(this.timer);
     clearInterval(this.poll);
     this.unsubscribe?.();
+    return this.running ?? Promise.resolve();
   }
 
   /** 볼트 파일이 바뀜. 입력이 잠깐 멈추면 동기화한다 */

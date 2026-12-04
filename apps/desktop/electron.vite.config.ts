@@ -6,8 +6,8 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
   main: {
     build: {
-      // core는 번들에 포함 (나중에 패키징할 때 workspace 링크가 필요 없게)
-      externalizeDeps: { exclude: ['@scheduler/core'] },
+      // 모두 번들에 포함 (설치 파일에 node_modules가 필요 없게)
+      externalizeDeps: false,
     },
   },
   preload: {

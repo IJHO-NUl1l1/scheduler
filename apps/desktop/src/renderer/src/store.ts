@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { DayView, GoalProgress, Item, MonthSummary, YearView } from '@scheduler/core';
-import type { AppState, AuthState, ChatEvent, ChatMode, DashLayout, HomeData, OpResult, Ops, Prefs, TurnUsage, UsageSummary, Weather } from '@shared/api';
+import type { AppState, AuthState, ChatEvent, ChatMode, DashLayout, HomeData, OpResult, Ops, Prefs, SyncStatus, TurnUsage, UsageSummary, Weather } from '@shared/api';
 import { defaultLayout, migrate } from './widgets/layout';
 import { addDaysStr, addMonths, monthDays, todayStr, weekStartOf } from './lib';
 
@@ -72,6 +72,7 @@ interface Store {
   introOn: boolean;
   prefs: Prefs | null;
   auth: AuthState;
+  sync: SyncStatus | null;
   weather: Weather | null;
   weatherError: string | null;
   settingsOpen: boolean;
@@ -104,8 +105,7 @@ interface Store {
   setLayout(fn: (l: DashLayout) => DashLayout): void;
   setEditLayout(v: boolean): void;
   setPrefs(patch: Partial<Prefs>): Promise<void>;
-  signIn(): Promise<void>;
-  signOut(): Promise<void>;
+  account(action: 'signIn' | 'signOut' | 'deleteAccount'): Promise<void>;
   loadWeather(force?: boolean): Promise<void>;
   setSettingsOpen(v: boolean): void;
 
@@ -210,6 +210,7 @@ export const useStore = create<Store>((set, get) => ({
   introOn: false,
   prefs: null,
   auth: { email: null },
+  sync: null,
   weather: null,
   weatherError: null,
   settingsOpen: false,
@@ -245,8 +246,8 @@ export const useStore = create<Store>((set, get) => ({
   usage: null,
 
   async init() {
-    const [app, prefs, auth] = await Promise.all([api().getState(), api().getPrefs(), api().getAuth()]);
-    set({ app, prefs, auth });
+    const [app, prefs, auth, sync] = await Promise.all([api().getState(), api().getPrefs(), api().getAuth(), api().getSync()]);
+    set({ app, prefs, auth, sync });
     if (app.vault) {
       const saved = await api().getLayout();
       set({ layout: migrate(saved) });
@@ -313,16 +314,9 @@ export const useStore = create<Store>((set, get) => ({
     if (patch.weatherCity !== undefined) void get().loadWeather(true);
     void get().load();
   },
-  async signIn() {
+  async account(action) {
     try {
-      set({ auth: await api().signIn() });
-    } catch (e) {
-      get().toast({ kind: 'error', message: cleanError(e) });
-    }
-  },
-  async signOut() {
-    try {
-      set({ auth: await api().signOut() });
+      set({ auth: await api()[action]() });
     } catch (e) {
       get().toast({ kind: 'error', message: cleanError(e) });
     }

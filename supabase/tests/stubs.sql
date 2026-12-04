@@ -8,6 +8,8 @@ alter default privileges in schema public grant all on functions to anon, authen
 create schema auth;
 grant usage on schema auth to anon, authenticated;
 create table auth.users (id uuid primary key);
+create table auth.flow_state (user_id uuid);
+create table auth.audit_log_entries (payload json);
 create function auth.uid() returns uuid language sql stable
   as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
 

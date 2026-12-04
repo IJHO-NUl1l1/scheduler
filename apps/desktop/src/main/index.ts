@@ -3,8 +3,10 @@ import appIconPng from '../../resources/icon.png?asset';
 import trayPng from '../../resources/tray.png?asset';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import electronUpdater from 'electron-updater';
 import { VaultError, type Vault } from '@scheduler/core';
 import { CH, type AppState, type ChatMode, type Ops, type Prefs, type Queries, type VaultChange } from '../shared/api';
 import { getWeather, setWeatherCity } from './weather';
@@ -23,8 +25,8 @@ app.setName('Scheduler');
 // 개발용: 별도 데이터 폴더로 실행 (실행 중인 앱과 겹치지 않게, 화면 확인용)
 if (process.env['SCHEDULER_USER_DATA']) app.setPath('userData', process.env['SCHEDULER_USER_DATA']);
 const here = path.dirname(fileURLToPath(import.meta.url));
-// 개발 중에는 워크스페이스의 빌드된 MCP 서버를 쓴다. 패키징 단계(7단계)에서 resources로 옮긴다.
-const MCP_ENTRY = path.resolve(here, '../../../../packages/mcp-server/dist/index.js');
+// 설치본은 함께 넣은 MCP 서버를, 개발 중에는 워크스페이스의 빌드 결과를 쓴다
+const MCP_ENTRY = app.isPackaged ? path.join(process.resourcesPath, 'mcp.cjs') : path.resolve(here, '../../../../packages/mcp-server/dist/index.js');
 
 let win: BrowserWindow | null = null;
 let tray: Tray | null = null;
@@ -49,6 +51,8 @@ function vaultOrThrow() {
   return planner.vault;
 }
 
+const syncDir = (user: string) => path.join(dataDir(), 'sync', user);
+
 /** 로그인 상태나 볼트가 바뀌면 동기화를 새로 시작하거나 멈춘다 */
 async function updateSync(): Promise<void> {
   // 화면 확인용 실행과, 평소 데이터 폴더로 다른 볼트를 잠깐 연 경우는 동기화하지 않는다
@@ -56,17 +60,27 @@ async function updateSync(): Promise<void> {
   const user = (await auth.user())?.id;
   const vault = planner.vault;
   if (sync && sync.user === user && sync.vault === vault) return;
-  sync?.engine.stop();
+  void sync?.engine.stop();
   sync = null;
+  send(CH.syncChanged, null);
   if (!user || !vault) return;
   const engine = new SyncEngine({
     vault,
-    dir: path.join(dataDir(), 'sync', user),
+    dir: syncDir(user),
     remote: supabaseRemote(auth.client, user),
     exclusive: (fn) => planner.exclusive(fn),
+    onStatus: (s) => send(CH.syncChanged, s),
   });
   sync = { engine, user, vault };
   await engine.start();
+}
+
+/** 새 버전이 있으면 받아 두고 알린다. 앱을 끝낼 때 설치된다 */
+function startUpdates(): void {
+  if (!app.isPackaged) return;
+  const check = () => electronUpdater.autoUpdater.checkForUpdatesAndNotify().catch((e: unknown) => console.warn('[update]', e));
+  void check();
+  setInterval(() => void check(), 6 * 3600_000);
 }
 
 function showWindow(): void {
@@ -192,7 +206,7 @@ function registerIpc(): void {
 
   handle(CH.getState, (): AppState => {
     const s = loadSettings();
-    return { vault: planner.vault?.root ?? null, claude: chat.status, dayStart: s.dayStart, dayEnd: s.dayEnd };
+    return { version: app.getVersion(), vault: planner.vault?.root ?? null, claude: chat.status, dayStart: s.dayStart, dayEnd: s.dayEnd };
   });
 
   handle(CH.chooseVault, async () => {
@@ -269,6 +283,31 @@ function registerIpc(): void {
     return s;
   });
   handle(CH.signOut, () => auth.signOut());
+  handle(CH.deleteAccount, async () => {
+    const user = await auth.user();
+    if (!user) return auth.state();
+    await sync?.engine.stop();
+    sync = null;
+    try {
+      await auth.deleteAccount();
+    } finally {
+      void updateSync();
+    }
+    // 동기화용 사본과 백업도 지운다. 볼트 파일은 남긴다
+    await rm(syncDir(user.id), { recursive: true, force: true });
+    return auth.state();
+  });
+
+  handle(CH.getSync, () => sync?.engine.status ?? null);
+  handle(CH.syncNow, () => sync?.engine.sync());
+  handle(CH.syncThisVault, async () => {
+    if (!sync) return;
+    const { engine, user } = sync;
+    await engine.stop();
+    sync = null;
+    await rm(path.join(syncDir(user), 'state.json'), { force: true });
+    await updateSync();
+  });
 
   handle(CH.chatSend, (text: string, mode: ChatMode) => {
     void chat.send(text, mode);
@@ -336,6 +375,7 @@ void acquireSingleInstance().then((gotLock) => {
     createWindow();
     createTray();
     alerts.start();
+    startUpdates();
 
     // 개발용: 화면을 PNG로 저장하고 종료 (UI 확인용)
     const shot = process.env['SCHEDULER_SCREENSHOT'];
@@ -366,7 +406,7 @@ void acquireSingleInstance().then((gotLock) => {
     quitting = true;
     chat.cancel();
     alerts.stop();
-    sync?.engine.stop();
+    void sync?.engine.stop();
     auth?.dispose();
     planner.close();
   });

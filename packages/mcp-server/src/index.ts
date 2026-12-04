@@ -25,5 +25,5 @@ function vaultPath(): string {
 
 const vault = new Vault(vaultPath());
 const server = createServer(vault, process.env['PLANNER_DAY_END'] ? { dayEnd: process.env['PLANNER_DAY_END'] } : {});
-await server.connect(new StdioServerTransport());
+void server.connect(new StdioServerTransport());
 console.error(`[planner-mcp] 실행 중. 볼트: ${vault.root}`);

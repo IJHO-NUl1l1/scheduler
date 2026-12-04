@@ -71,10 +71,12 @@ export function App() {
     const offVault = window.planner.onVaultChanged((c) => void load(c.external));
     const offChat = window.planner.onChatEvent(onChatEvent);
     const offAuth = window.planner.onAuthChanged((auth) => useStore.setState({ auth }));
+    const offSync = window.planner.onSyncChanged((sync) => useStore.setState({ sync }));
     return () => {
       offVault();
       offChat();
       offAuth();
+      offSync();
     };
   }, [init, load, onChatEvent]);
 
