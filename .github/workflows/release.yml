@@ -27,3 +27,12 @@ jobs:
       - run: pnpm --filter @scheduler/desktop exec electron-builder --win --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # 공개한 릴리스에는 파일을 더할 수 없으므로(immutable), 초안에 다 올린 뒤 공개한다
+      - name: 파일을 확인하고 공개
+        shell: bash
+        run: |
+          gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' | tee assets.txt
+          grep -q '^latest.yml$' assets.txt && grep -q '\.exe$' assets.txt
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

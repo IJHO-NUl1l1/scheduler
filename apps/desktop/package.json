@@ -1,6 +1,6 @@
 {
   "name": "@scheduler/desktop",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "main": "./out/main/index.js",
@@ -75,7 +75,7 @@
       "provider": "github",
       "owner": "IJHO-NUl1l1",
       "repo": "scheduler",
-      "releaseType": "release"
+      "releaseType": "draft"
     }
   },
   "description": "md 파일 기반 플래너",
