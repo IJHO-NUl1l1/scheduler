@@ -138,6 +138,7 @@ export function Sidebar() {
             {app?.vault?.split(/[\\/]/).pop()}
           </span>
         </button>
+        {app && <div className="tabular pt-1.5 pl-3 text-[10.5px] text-faint">Scheduler v{app.version}</div>}
       </div>
     </nav>
     </div>
