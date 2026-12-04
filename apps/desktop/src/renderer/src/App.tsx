@@ -5,6 +5,7 @@ import { ConfirmDialog, SettingsDialog, Sidebar, Toasts } from './components/She
 import { Editor } from './components/Editor';
 import { DragLayer } from './drag';
 import { ChatPanel } from './components/ChatPanel';
+import { UpdateDialog } from './components/UpdateDialog';
 import { Dashboard } from './pages/Dashboard';
 import { Day } from './pages/Day';
 import { Calendar } from './pages/Calendar';
@@ -133,6 +134,7 @@ export function App() {
       <DragLayer />
     </div>
     {intro && Intro && <Intro onDone={endIntro} />}
+    <UpdateDialog />
     </>
   );
 }

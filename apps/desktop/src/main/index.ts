@@ -6,7 +6,6 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import electronUpdater from 'electron-updater';
 import { VaultError, type Vault } from '@scheduler/core';
 import { CH, type AppState, type ChatMode, type Ops, type Prefs, type Queries, type VaultChange } from '../shared/api';
 import { getWeather, setWeatherCity } from './weather';
@@ -19,6 +18,7 @@ import { PlannerService } from './planner';
 import { dataDir, loadSettings, saveSettings } from './settings';
 import { SyncEngine } from './sync';
 import { supabaseRemote } from './sync-remote';
+import { Updates } from './update';
 import { accountVault, defaultVault, ownedByOther } from './vaults';
 import { NATIVE_THEMES } from '../shared/themes';
 
@@ -113,13 +113,7 @@ async function updateSync(): Promise<void> {
   await engine.start();
 }
 
-/** 새 버전이 있으면 받아 두고 알린다. 앱을 끝낼 때 설치된다 */
-function startUpdates(): void {
-  if (!app.isPackaged) return;
-  const check = () => electronUpdater.autoUpdater.checkForUpdatesAndNotify().catch((e: unknown) => console.warn('[update]', e));
-  void check();
-  setInterval(() => void check(), 6 * 3600_000);
-}
+const updates = new Updates((s) => send(CH.updateChanged, s));
 
 function showWindow(): void {
   if (!win) createWindow();
@@ -346,6 +340,9 @@ function registerIpc(): void {
     return auth.state();
   });
 
+  handle(CH.getUpdate, () => updates.status);
+  handle(CH.installUpdate, () => updates.install());
+
   handle(CH.getSync, () => sync?.engine.status ?? null);
   handle(CH.syncNow, () => sync?.engine.sync());
   handle(CH.syncThisVault, async () => {
@@ -426,7 +423,7 @@ void acquireSingleInstance().then((gotLock) => {
     createWindow();
     createTray();
     alerts.start();
-    startUpdates();
+    updates.start();
 
     // 개발용: 화면을 PNG로 저장하고 종료 (UI 확인용)
     const shot = process.env['SCHEDULER_SCREENSHOT'];

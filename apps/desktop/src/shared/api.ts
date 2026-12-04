@@ -53,6 +53,16 @@ export interface SyncStatus {
   message?: string;
 }
 
+/** 새 버전. 없으면 null */
+export interface UpdateStatus {
+  version: string;
+  /** 내려받은 비율 (%) */
+  percent: number;
+  /** 다 받아서 설치할 수 있음 */
+  ready: boolean;
+  failed: boolean;
+}
+
 /** 이 PC의 화면 설정 */
 export interface Prefs {
   clockStyle: 'digital' | 'analog';
@@ -184,6 +194,11 @@ export interface PlannerApi {
   /** 지금 연 볼트를 이 계정과 동기화한다 */
   syncThisVault(): Promise<void>;
   onSyncChanged(cb: (s: SyncStatus | null) => void): () => void;
+
+  getUpdate(): Promise<UpdateStatus | null>;
+  /** 앱을 끄고 새 버전을 설치한 뒤 다시 켠다 */
+  installUpdate(): Promise<void>;
+  onUpdateChanged(cb: (s: UpdateStatus) => void): () => void;
   onAuthChanged(cb: (s: AuthState) => void): () => void;
 }
 
@@ -219,4 +234,7 @@ export const CH = {
   syncNow: 'sync:now',
   syncThisVault: 'sync:thisVault',
   syncChanged: 'sync:changed',
+  getUpdate: 'update:get',
+  installUpdate: 'update:install',
+  updateChanged: 'update:changed',
 } as const;
