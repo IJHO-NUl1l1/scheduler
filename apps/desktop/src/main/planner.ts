@@ -54,8 +54,8 @@ export class PlannerService {
   }
 
   open(root: string): Vault {
+    ensureVault(root); // 열 수 없는 폴더면 지금 볼트를 닫기 전에 실패한다
     this.close();
-    ensureVault(root);
     this.rv = new RecordingVault(root, {
       onWrite: (rel, content) => this.selfWrites.set(rel, hash(content)),
     });

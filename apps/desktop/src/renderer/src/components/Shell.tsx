@@ -134,9 +134,6 @@ export function Sidebar() {
         <button type="button" onClick={() => setSettingsOpen(true)} className="flex w-full items-center gap-3 rounded-md py-2 pr-2 pl-3 text-[13px] text-muted hover:text-ink">
           <Icon name="settings" size={15} className="text-faint" />
           Settings
-          <span className="ml-auto max-w-[80px] truncate text-[10.5px] text-faint" title={app?.vault ?? ''}>
-            {app?.vault?.split(/[\\/]/).pop()}
-          </span>
         </button>
         {app && <div className="tabular pt-1.5 pl-3 text-[10.5px] text-faint">Scheduler v{app.version}</div>}
       </div>
@@ -147,7 +144,7 @@ export function Sidebar() {
 
 /** 설정: 시계, 날씨 지역, 근무 시간, 볼트 */
 export function SettingsDialog() {
-  const { settingsOpen, setSettingsOpen, prefs, setPrefs, app, init } = useStore();
+  const { settingsOpen, setSettingsOpen, prefs, setPrefs, app } = useStore();
   const [city, setCity] = useState('');
   useEffect(() => setCity(prefs?.weatherCity ?? ''), [prefs?.weatherCity, settingsOpen]);
   if (!settingsOpen || !prefs) return null;
@@ -254,20 +251,15 @@ export function SettingsDialog() {
               </button>
             </div>
           </SettingRow>
-          <SettingRow label="Vault folder">
+          <SettingRow label="Data folder">
             <div className="flex items-center gap-2">
               <span className="min-w-0 flex-1 truncate text-[12px] text-muted" title={app?.vault ?? ''}>
                 {app?.vault}
               </span>
-              <button
-                type="button"
-                onClick={() =>
-                  void window.planner.chooseVault().then((v) => {
-                    if (v) void init();
-                  })
-                }
-                className="shrink-0 rounded-lg bg-surface-2 px-3 py-1.5 text-[12px] text-muted hover:text-ink"
-              >
+              <button type="button" onClick={() => void window.planner.showVault()} className="shrink-0 rounded-lg bg-surface-2 px-3 py-1.5 text-[12px] text-muted hover:text-ink">
+                Open
+              </button>
+              <button type="button" onClick={() => void window.planner.chooseVault()} className="shrink-0 rounded-lg bg-surface-2 px-3 py-1.5 text-[12px] text-muted hover:text-ink">
                 Change
               </button>
             </div>

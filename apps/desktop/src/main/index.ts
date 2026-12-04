@@ -19,6 +19,7 @@ import { PlannerService } from './planner';
 import { dataDir, loadSettings, saveSettings } from './settings';
 import { SyncEngine } from './sync';
 import { supabaseRemote } from './sync-remote';
+import { accountVault, defaultVault, ownedByOther } from './vaults';
 import { NATIVE_THEMES } from '../shared/themes';
 
 app.setName('Scheduler');
@@ -51,13 +52,50 @@ function vaultOrThrow() {
   return planner.vault;
 }
 
+const vaultsDir = () => path.join(dataDir(), 'vaults');
+
+function openVault(dir: string): void {
+  planner.open(dir);
+  saveSettings({ vault: dir });
+  chat.reset('다른 폴더를 열어서 새 대화');
+  void alerts.tick();
+  send(CH.vaultOpened, null);
+}
+
+const accountOf = (user: { id: string; email?: string }) => (user.email ?? user.id).toLowerCase();
+
+/** 로그인한 계정의 폴더를 연다. 계정마다 폴더가 달라서 할 일이 섞이지 않는다 */
+function openAccountVault(account: string): void {
+  if (!planner.vault || process.env['PLANNER_VAULT']) return;
+  const { vaults } = loadSettings();
+  const dir = accountVault(account, planner.vault.root, vaults, vaultsDir());
+  if (path.relative(dir, planner.vault.root) !== '') {
+    void sync?.engine.stop();
+    sync = null;
+    openVault(dir);
+  }
+  if (!vaults[account]) saveSettings({ vaults: { ...vaults, [account]: dir } });
+}
+
 const syncDir = (user: string) => path.join(dataDir(), 'sync', user);
 
 /** 로그인 상태나 볼트가 바뀌면 동기화를 새로 시작하거나 멈춘다 */
 async function updateSync(): Promise<void> {
   // 화면 확인용 실행과, 평소 데이터 폴더로 다른 볼트를 잠깐 연 경우는 동기화하지 않는다
   if (process.env['SCHEDULER_SCREENSHOT'] || (process.env['PLANNER_VAULT'] && !process.env['SCHEDULER_USER_DATA'])) return;
-  const user = (await auth.user())?.id;
+  const signedIn = await auth.user();
+  const user = signedIn?.id;
+  if (signedIn) {
+    try {
+      openAccountVault(accountOf(signedIn));
+    } catch (e) {
+      // 폴더가 있는 드라이브가 빠진 경우 등. 엉뚱한 폴더와 동기화하지 않는다
+      void sync?.engine.stop();
+      sync = null;
+      send(CH.syncChanged, { state: 'error', message: (e as Error).message });
+      return;
+    }
+  }
   const vault = planner.vault;
   if (sync && sync.user === user && sync.vault === vault) return;
   void sync?.engine.stop();
@@ -211,17 +249,27 @@ function registerIpc(): void {
 
   handle(CH.chooseVault, async () => {
     const r = await dialog.showOpenDialog(win!, {
-      title: '볼트 폴더 선택 (비어 있으면 새로 만듦)',
+      title: '할 일을 저장할 폴더 선택',
       properties: ['openDirectory', 'createDirectory'],
     });
     const dir = r.filePaths[0];
     if (r.canceled || !dir) return null;
-    planner.open(dir);
-    saveSettings({ vault: dir });
-    chat.reset('볼트를 바꿔서 새 대화');
+    const user = await auth.user();
+    if (user) {
+      const { vaults } = loadSettings();
+      if (ownedByOther(dir, accountOf(user), vaults)) {
+        dialog.showErrorBox('이 폴더는 쓸 수 없어요', '다른 계정이 쓰는 폴더예요. 할 일이 섞이지 않게 다른 폴더를 골라 주세요.');
+        return null;
+      }
+      openVault(dir);
+      saveSettings({ vaults: { ...vaults, [accountOf(user)]: dir } });
+    } else openVault(dir);
     void updateSync();
-    void alerts.tick();
     return dir;
+  });
+
+  handle(CH.showVault, async () => {
+    await shell.openPath(vaultOrThrow().root);
   });
 
   const queries = makeQueries(() => planner.vault);
@@ -363,11 +411,14 @@ void acquireSingleInstance().then((gotLock) => {
     // 개발용: PLANNER_VAULT가 있으면 저장된 설정 대신 그 볼트를 연다 (설정에는 저장하지 않음)
     const devVault = process.env['PLANNER_VAULT'];
     if (devVault) planner.open(devVault);
-    else if (s.vault) {
+    else {
+      // 처음 실행이면 폴더를 자동으로 만든다. 저장된 폴더를 못 열면(드라이브가 빠짐 등) 설정은 두고 기본 폴더로 시작한다
+      const first = defaultVault(vaultsDir());
       try {
-        planner.open(s.vault);
+        planner.open(s.vault ?? first);
+        if (!s.vault) saveSettings({ vault: first });
       } catch {
-        saveSettings({ vault: null });
+        planner.open(first);
       }
     }
     void updateSync();

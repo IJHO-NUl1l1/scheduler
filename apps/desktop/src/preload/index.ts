@@ -14,6 +14,8 @@ function subscribe<T>(channel: string, cb: (payload: T) => void): () => void {
 const api: PlannerApi = {
   getState: () => ipcRenderer.invoke(CH.getState),
   chooseVault: () => ipcRenderer.invoke(CH.chooseVault),
+  showVault: () => ipcRenderer.invoke(CH.showVault),
+  onVaultOpened: (cb) => subscribe<null>(CH.vaultOpened, cb),
   query: (name, ...args) => ipcRenderer.invoke(CH.query, name, args),
   op: (name, ...args) => ipcRenderer.invoke(CH.op, name, args),
   undo: (id) => ipcRenderer.invoke(CH.undo, id),

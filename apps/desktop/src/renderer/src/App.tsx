@@ -69,11 +69,13 @@ export function App() {
   useEffect(() => {
     void init();
     const offVault = window.planner.onVaultChanged((c) => void load(c.external));
+    const offOpened = window.planner.onVaultOpened(() => void init());
     const offChat = window.planner.onChatEvent(onChatEvent);
     const offAuth = window.planner.onAuthChanged((auth) => useStore.setState({ auth }));
     const offSync = window.planner.onSyncChanged((sync) => useStore.setState({ sync }));
     return () => {
       offVault();
+      offOpened();
       offChat();
       offAuth();
       offSync();
@@ -105,8 +107,7 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  if (!app) return null;
-  if (!app.vault) return <Welcome />;
+  if (!app?.vault) return null;
   const external = Date.now() - lastExternalAt < 7000;
 
   return (
@@ -133,28 +134,5 @@ export function App() {
     </div>
     {intro && Intro && <Intro onDone={endIntro} />}
     </>
-  );
-}
-
-function Welcome() {
-  const init = useStore((s) => s.init);
-  return (
-    <div className="flex h-full items-center justify-center">
-      <div className="max-w-md rounded-2xl border border-line/60 bg-surface p-8 text-center">
-        <h1 className="text-[20px] font-bold">Scheduler</h1>
-        <p className="mt-2 text-[13px] text-muted">일정과 할 일을 저장할 볼트 폴더를 고르세요. 비어 있는 폴더면 기본 구조를 만들고, 기존 볼트면 그대로 엽니다.</p>
-        <button
-          type="button"
-          onClick={() =>
-            void window.planner.chooseVault().then((v) => {
-              if (v) void init();
-            })
-          }
-          className="mt-6 rounded-lg bg-accent px-5 py-2 text-[14px] font-medium text-on-accent"
-        >
-          Choose vault folder
-        </button>
-      </div>
-    </div>
   );
 }

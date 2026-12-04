@@ -28,7 +28,7 @@ pnpm build                       # core, mcp-server 빌드 (앱이 MCP 서버 di
 pnpm --filter @scheduler/desktop dev
 ```
 
-- 처음 실행하면 볼트 폴더를 고른다. 빈 폴더면 기본 구조를 만든다.
+- 처음 실행하면 볼트 폴더를 앱 데이터 폴더(`%APPDATA%\Scheduler\vaults`)에 자동으로 만든다. 위치는 Settings에서 바꿀 수 있다.
 - 오른쪽 Claude 패널은 설치된 Claude Code(`claude`)를 실행한다. Claude Code에 로그인돼 있어야 한다.
 - VS Code 확장 등에서 `ELECTRON_RUN_AS_NODE=1`이 설정된 환경이면 Electron이 Node로 떠서 실패한다. 그 변수를 지우고 실행.
 - 토큰 절약 방식: [docs/token-strategy.md](docs/token-strategy.md)

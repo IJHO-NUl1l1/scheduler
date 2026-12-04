@@ -150,6 +150,10 @@ export interface VaultChange {
 export interface PlannerApi {
   getState(): Promise<AppState>;
   chooseVault(): Promise<string | null>;
+  /** 볼트 폴더를 탐색기로 연다 */
+  showVault(): Promise<void>;
+  /** 다른 볼트가 열림 (계정이 바뀜, 폴더를 바꿈) */
+  onVaultOpened(cb: () => void): () => void;
   query<K extends keyof Queries>(name: K, ...args: Queries[K][0]): Promise<Queries[K][1]>;
   op<K extends keyof Ops>(name: K, ...args: Ops[K]): Promise<OpResult>;
   undo(id: string): Promise<OpResult>;
@@ -187,6 +191,8 @@ export interface PlannerApi {
 export const CH = {
   getState: 'state:get',
   chooseVault: 'vault:choose',
+  showVault: 'vault:show',
+  vaultOpened: 'vault:opened',
   query: 'query',
   op: 'op',
   undo: 'undo',

@@ -66,7 +66,8 @@ RLS: `user_id = auth.uid()`인 행만 읽기. `items`와 `day_notes` 쓰기는 `
 - 한 번의 동기화: 파일과 상태 비교 → `pull_changes`와 병합해서 md 반영 → `push_changes`. 파일 변경은 2초 모은다
 - 수정 시각은 파일의 수정 시각을 쓴다. 앱이 꺼져 있거나 오프라인일 때 고친 것도 제 순서로 합친다
 - 처음 연결: `backup/`에 볼트를 복사한 뒤 병합
-- 계정 하나는 PC마다 볼트 하나와 동기화한다. 다른 볼트를 열면 멈춘다
+- 볼트는 `<userData>/vaults/`에 자동으로 만든다. 첫 로그인은 쓰던 볼트를 이어 쓰고, 다른 계정으로 로그인하면 새 볼트를 만든다 (계정은 이메일로 구분)
+- 계정 하나는 PC마다 볼트 하나와 동기화한다. Settings에서 다른 폴더로 바꾸면 확인할 때까지 멈춘다
 - 볼트가 비거나 항목의 80% 이상(5개 이상)이 한꺼번에 사라지면 삭제로 보지 않고 되살린다
 
 ## 작업
@@ -75,10 +76,10 @@ RLS: `user_id = auth.uid()`인 행만 읽기. `items`와 `day_notes` 쓰기는 `
 - [x] Supabase Auth Google 로그인 구현
 - [x] md ↔ row 변환, HLC 병합 로직 구현
 - [x] outbox push, pull, Realtime 구독 구현
-- [ ] Supabase 서울 리전으로 이전, 이메일 가입 끄기
+- [x] Supabase 서울 리전으로 이전, 이메일 가입 끄기
 - [x] 회원 탈퇴 API·버튼 구현 (계정·데이터 전부 삭제)
 - [x] 개인정보처리방침, 이용약관 작성
-- [ ] electron-builder 설치 파일 빌드, GitHub Releases 배포
+- [x] electron-builder 설치 파일 빌드, GitHub Releases 배포
 - [ ] 동기화 상태 UI 추가, 기기 2대 충돌 테스트
 
 나중에: 모바일 앱, 구글 캘린더, 원격 MCP

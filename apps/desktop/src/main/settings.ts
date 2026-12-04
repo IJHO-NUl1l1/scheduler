@@ -5,6 +5,8 @@ import type { FontId, ThemeId } from '../shared/themes';
 
 export interface Settings {
   vault: string | null;
+  /** 계정(이메일) → 그 계정이 쓰는 볼트 폴더 */
+  vaults: Record<string, string>;
   /** 미니 타임라인·빈 시간 계산 범위 */
   dayStart: string;
   dayEnd: string;
@@ -34,6 +36,7 @@ export interface Settings {
 
 const DEFAULTS: Settings = {
   vault: null,
+  vaults: {},
   dayStart: '08:00',
   dayEnd: '19:00',
   alertBeforeMinutes: 10,
