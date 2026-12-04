@@ -22,17 +22,15 @@ jobs:
       - run: pnpm --filter @scheduler/core build
       - run: pnpm typecheck
       - run: pnpm -r --filter '!scheduler' test --testTimeout=60000 --hookTimeout=60000
-      - run: pnpm --filter @scheduler/desktop exec electron-vite build
-      - run: pnpm --filter @scheduler/desktop bundle:mcp
-      - run: pnpm --filter @scheduler/desktop exec electron-builder --win --publish always
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      # 공개한 릴리스에는 파일을 더할 수 없으므로(immutable), 초안에 다 올린 뒤 공개한다
-      - name: 파일을 확인하고 공개
+      - run: pnpm --filter @scheduler/desktop dist
+      # 공개한 릴리스에는 파일을 더할 수 없다(immutable). gh는 초안 하나에 파일을 모두 올린 뒤 공개한다.
+      # electron-builder의 업로드는 초안을 여러 개 만들 수 있어서 쓰지 않는다
+      - name: Releases에 공개
         shell: bash
+        working-directory: apps/desktop/release
         run: |
-          gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' | tee assets.txt
-          grep -q '^latest.yml$' assets.txt && grep -q '\.exe$' assets.txt
-          gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+          exe="Scheduler-Setup-${GITHUB_REF_NAME#v}.exe"
+          ls -l "$exe" "$exe.blockmap" latest.yml
+          gh release create "$GITHUB_REF_NAME" "$exe" "$exe.blockmap" latest.yml --verify-tag --latest --title "Scheduler ${GITHUB_REF_NAME#v}" --generate-notes
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
