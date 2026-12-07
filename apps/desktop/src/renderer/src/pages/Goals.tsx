@@ -137,7 +137,7 @@ function MonthGauge({ month, done, total, selected, today, onPick }: { month: st
               className={`ycal-cell relative aspect-square overflow-hidden rounded-[2px] ${total ? '' : 'opacity-50'}`}
               data-on={part >= 1 ? '' : undefined}
             >
-              {part > 0 && part < 1 && <span className="gauge-fill absolute inset-y-0 left-0" style={{ width: `${part * 100}%` }} />}
+              {part > 0 && part < 1 && <span className="ycal-part absolute inset-y-0 left-0" style={{ width: `${part * 100}%` }} />}
             </span>
           );
         })}

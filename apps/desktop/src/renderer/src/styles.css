@@ -427,6 +427,10 @@ h3 {
 .ycal-cell[data-on] {
   background: var(--gauge-fill);
 }
+/* 경계 칸의 일부: 폭은 useTween이 매 프레임 정하므로 CSS 전환을 걸지 않는다 (겹치면 마지막 칸이 뒤처진다) */
+.ycal-part {
+  background: var(--gauge-fill);
+}
 
 /*
  * 채팅 창 (components/ChatPanel.tsx)

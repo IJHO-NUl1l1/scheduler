@@ -23,10 +23,13 @@ export function useTween(target: number, ms = 700, fromZero = false): number {
       return;
     }
     const from = cur.current;
-    const t0 = performance.now();
+    // 시작 시각은 첫 프레임 시각으로 잡는다. rAF 시각은 그 프레임의 시작이라 effect 시각보다 이를 수 있고,
+    // 그러면 k가 음수가 되어 첫 프레임이 반대로 튄다
+    let t0 = -1;
     let raf = 0;
     const step = (now: number) => {
-      const k = Math.min(1, (now - t0) / ms);
+      if (t0 < 0) t0 = now;
+      const k = Math.max(0, Math.min(1, (now - t0) / ms));
       const x = from + (target - from) * easeOut(k);
       cur.current = x;
       setV(x);

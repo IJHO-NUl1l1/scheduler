@@ -120,8 +120,7 @@ export function Sidebar() {
 
       {Feature && <Feature />}
 
-      <div className="mt-auto space-y-px border-t border-line pt-3">
-        <SyncRow />
+      <div className="mt-auto space-y-px border-t border-line pt-2">
         <button
           type="button"
           onClick={() => setChatOpen(!chatOpen)}
@@ -135,7 +134,7 @@ export function Sidebar() {
           <Icon name="settings" size={15} className="text-faint" />
           Settings
         </button>
-        {app && <div className="tabular pt-1.5 pl-3 text-[10.5px] text-faint">Scheduler v{app.version}</div>}
+        {app && <div className="tabular pl-3 text-[11.5px] text-faint">v{app.version}</div>}
       </div>
     </nav>
     </div>
@@ -278,22 +277,22 @@ function syncText(s: SyncStatus): string {
   return s.at ? new Date(s.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : 'Syncing…';
 }
 
-/** 사이드바: 마지막으로 맞춘 시각. 누르면 지금 동기화 */
-function SyncRow() {
-  const { sync, setSettingsOpen } = useStore();
+/** 설정 > Account: 마지막으로 맞춘 시각과 지금 동기화 */
+function SyncRow({ className }: { className: string }) {
+  const sync = useStore((s) => s.sync);
   if (!sync) return null;
   const bad = sync.state === 'error' || sync.state === 'other-vault';
   return (
-    <button
-      type="button"
-      title={bad ? sync.message : 'Sync now'}
-      onClick={() => (bad ? setSettingsOpen(true) : void window.planner.syncNow())}
-      className="flex w-full items-center gap-3 rounded-md py-2 pr-2 pl-3 text-[13px] text-muted hover:text-ink"
-    >
-      <Icon name="sync" size={15} className="text-faint" />
-      Sync
-      <span className={`tabular ml-auto text-[10.5px] ${bad ? 'text-warn' : 'text-faint'}`}>{syncText(sync)}</span>
-    </button>
+    <div className="flex items-center gap-2">
+      <Icon name="sync" size={14} className="text-faint" />
+      <span className="text-[12px] text-muted">Last sync</span>
+      <span className={`tabular flex-1 text-[12px] ${bad ? 'text-warn' : 'text-faint'}`}>{syncText(sync)}</span>
+      {!bad && (
+        <button type="button" onClick={() => void window.planner.syncNow()} className={className}>
+          Sync now
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -347,6 +346,7 @@ function Account() {
           </>
         )}
       </div>
+      {auth.email && <SyncRow className={button} />}
       {sync?.state === 'other-vault' && (
         <div className="flex items-center gap-2">
           <span className="flex-1 text-[12px] text-muted">이 계정은 다른 폴더와 동기화 중이에요: {sync.message}</span>

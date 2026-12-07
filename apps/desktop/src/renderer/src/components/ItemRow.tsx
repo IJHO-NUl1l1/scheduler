@@ -96,14 +96,19 @@ export function ItemRow({ item, status, depth = 0, showWhere, showDue = true, ac
   const lifted = useDrag((s) => s.item?.ref === item.ref);
   // 순서 바꾸기: 끌고 있는 항목이 같은 묶음이면 이 줄 위/아래에 놓일 자리 선을 그린다
   const group = reorderGroup(item);
-  const mark = useDrag((s) => (reorder && s.item && s.item.ref !== item.ref && s.target?.kind === 'reorder' && s.target.ref === item.ref && reorderGroup(s.item) === group ? s.target.position : null));
+  // 다른 날의 항목은 옮겨서 끼우므로, 맨 위 줄이면 자리 선을 그린다
+  const mark = useDrag((s) =>
+    reorder && s.item && s.item.ref !== item.ref && s.target?.kind === 'reorder' && s.target.ref === item.ref && (reorderGroup(s.item) === group || (s.item.fileDate !== item.fileDate && item.parentLine == null))
+      ? s.target.position
+      : null,
+  );
 
   return (
     <div
       role="button"
       tabIndex={0}
       {...drag}
-      {...(reorder ? { 'data-drop': 'reorder', 'data-ref': item.ref, 'data-group': group } : {})}
+      {...(reorder ? { 'data-drop': 'reorder', 'data-ref': item.ref, 'data-group': group, 'data-date': item.fileDate ?? '' } : {})}
       onClick={() => edit(item)}
       onKeyDown={(e) => e.key === 'Enter' && edit(item)}
       className={`group flex cursor-pointer touch-none items-center gap-2.5 rounded-lg pr-1.5 transition-colors select-none ${lifted ? 'opacity-30 outline-1 outline-dashed outline-accent/60' : ''} ${compact ? 'py-1' : 'py-[7px]'} ${

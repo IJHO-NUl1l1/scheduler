@@ -12,7 +12,7 @@ export function Inbox() {
   const done = items.filter((i) => i.kind === 'task' && i.done && !justCompleted(i.ref));
   return (
     <>
-      <PageHeader title="Backlog" sub="날짜가 정해지지 않은 할 일. 누르거나 끌어서 날짜를 정해요." addDate={null} addPlaceholder="Add to backlog" />
+      <PageHeader title="Backlog" sub="날짜가 정해지지 않은 할 일. 누르거나 끌어서 날짜를 정해요." />
       <PageBody>
         <div className="mx-auto max-w-[820px] space-y-4 px-6 py-6">
           <Card title={`Open ${open.length}`}>

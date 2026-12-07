@@ -11,7 +11,8 @@ import { fmtShortDate, fmtTime, todayStr } from './lib';
  * 놓을 곳 표시 (HTML 속성):
  *   data-drop="date" data-date="YYYY-MM-DD"                     → 그날로 이동
  *   data-drop="timeline" data-date data-from(분) data-hh(시간당 px) → 그 시각으로 시간 할당
- *   data-drop="reorder" data-ref data-group(파일#부모줄)            → 같은 부모 아래 형제 앞/뒤로 순서 바꾸기 (Daily 목록)
+ *   data-drop="reorder" data-ref data-group(파일#부모줄) data-date  → 같은 부모 아래 형제 앞/뒤로 순서 바꾸기 (Daily 목록).
+ *                                                                   다른 날의 항목이면 그날로 옮겨서 그 자리에 놓는다
  */
 
 /** 순서 바꾸기 묶음: 같은 파일·같은 부모 아래 형제끼리만 */
@@ -79,7 +80,15 @@ function swallowNextClick() {
 async function drop(item: Item, t: DropTarget) {
   const { op } = useStore.getState();
   if (t.kind === 'reorder') {
-    if (t.ref && t.ref !== item.ref && t.group === reorderGroup(item)) await op('reorder', item.ref, t.ref, t.position ?? 'before');
+    if (!t.ref || t.ref === item.ref) return;
+    if (t.group === reorderGroup(item)) {
+      await op('reorder', item.ref, t.ref, t.position ?? 'before');
+      return;
+    }
+    // 다른 날의 항목(예: Overdue)을 목록 줄 위에 놓으면 그날로 옮긴 뒤 그 자리에 끼운다
+    if (!t.date || t.date === item.fileDate) return;
+    const r = await op('move', item.ref, t.date);
+    if (r?.item && reorderGroup(r.item) === t.group) await op('reorder', r.item.ref, t.ref, t.position ?? 'before');
     return;
   }
   if (t.kind === 'date') {
@@ -143,8 +152,10 @@ export function DragLayer() {
   const { item, x, y, dx, dy, width, target } = useDrag();
   if (!item) return null;
   const today = todayStr();
-  const hint = target && target.kind !== 'reorder'
-    ? target.kind === 'timeline'
+  const hint = target && (target.kind !== 'reorder' || (target.date && target.date !== item.fileDate))
+    ? target.kind === 'reorder'
+      ? fmtShortDate(target.date, today)
+      : target.kind === 'timeline'
       ? `${target.date !== item.fileDate ? `${fmtShortDate(target.date, today)} ` : ''}${timeOfMinutes(target.minute ?? 0)}`
       : fmtShortDate(target.date, today)
     : null;

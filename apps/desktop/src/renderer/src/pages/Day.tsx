@@ -5,6 +5,7 @@ import { PageBody, PageHeader } from '../components/Shell';
 import { QuickAdd } from '../components/QuickAdd';
 import { ItemTree, justCompleted, useLingerRefresh } from '../components/ItemRow';
 import { Timeline } from '../components/Timeline';
+import { useDrag } from '../drag';
 import { Card, Empty, Pager, SectionTitle } from '../components/ui';
 
 export function Day() {
@@ -27,6 +28,9 @@ export function Day() {
   const overdue = isToday ? (home?.today.overdue ?? []) : [];
   // 오늘 볼 때는 다른 날짜에서 오늘 마감/예정인 것도 함께
   const pulledIn = isToday ? (home?.today.items.map((x) => x.item).filter((i) => i.fileDate !== today) ?? []) : [];
+
+  // 다른 날의 항목을 끌어 Tasks 위에 올렸을 때만 강조
+  const tasksOver = useDrag((s) => !!s.item && s.item.fileDate !== day && ((s.target?.kind === 'date' && s.target.date === day) || (s.target?.kind === 'reorder' && s.target.date === day)));
 
   const saveHeadline = () => {
     const v = headline.trim();
@@ -58,11 +62,13 @@ export function Day() {
             </div>
   
             {overdue.length > 0 && (
-              <Card title={<span className="text-warn">Overdue {overdue.length}</span>} right={<span className="text-[11px] text-faint">자동으로 옮기지 않아요 · 끌어서 타임라인에 놓을 수 있어요</span>}>
+              <Card title={<span className="text-warn">Overdue {overdue.length}</span>} right={<span className="text-[11px] text-faint">자동으로 옮기지 않아요 · 끌어서 Tasks나 타임라인에 놓을 수 있어요</span>}>
                 <ItemTree items={overdue} rowProps={{ showWhere: true, actions: ['today', 'tomorrow', 'delete'] }} />
               </Card>
             )}
   
+            {/* 다른 날의 항목(Overdue 등)을 목록 빈 곳에 놓으면 이날 맨 끝으로 옮긴다. 줄 위에 놓으면 그 자리에 */}
+            <div data-drop="date" data-date={day} className={`rounded-xl transition-shadow ${tasksOver ? 'ring-2 ring-accent/60' : ''}`}>
             <Card
               title={`Tasks${taskCount ? ` · ${doneCount}/${taskCount} done` : ''}`}
               right={
@@ -94,6 +100,7 @@ export function Day() {
               )}
               <QuickAdd defaultDate={day} className="mt-3" placeholder="Add to this day — 예: 14시-15시 회의 @ · 보고서 !" />
             </Card>
+            </div>
   
             {dayView?.memo && (
               <Card title="Notes">
