@@ -36,7 +36,7 @@ function DayArc({ now, start, end }: { now: Date; start: string; end: string }) 
   const d = `M ${P0[0]} ${P0[1]} Q ${P1[0]} ${P1[1]} ${P2[0]} ${P2[1]}`;
   const left = Math.max(0, e - m);
   return (
-    <div className="mt-4">
+    <div className="mt-3">
       <svg viewBox="0 0 176 52" className="w-full overflow-visible">
         <line x1="0" y1="46.5" x2="176" y2="46.5" stroke="var(--line)" strokeWidth="1" />
         <path d={d} fill="none" stroke="var(--line)" strokeWidth="1.25" strokeDasharray="2 3" />
@@ -66,19 +66,19 @@ export function Sidebar() {
   return (
     // 접기/펼치기: 바깥 틀의 폭만 220 ↔ 0으로 부드럽게 바꾸고 안쪽은 폭을 유지 (내용이 찌그러지지 않게)
     <div className={`sidebar-wrap shrink-0 overflow-hidden ${shown ? 'w-[220px]' : 'w-0'}`} aria-hidden={!shown} inert={!shown}>
-    <nav className="relative flex h-full w-[220px] shrink-0 flex-col overflow-y-auto border-r border-line bg-sidebar px-4 py-5">
+    <nav className="relative flex h-full w-[220px] shrink-0 flex-col overflow-y-auto border-r border-line bg-sidebar px-4 py-3">
       {Ornament && <Ornament />}
       {/* 날씨 */}
-      <div className="rounded-xl border border-line bg-surface px-3 py-3">
+      <div className="rounded-xl border border-line bg-surface px-3 py-2.5">
         <WeatherBlock weather={weather} error={weatherError} onRetry={() => void loadWeather(true)} onOpenSettings={() => setSettingsOpen(true)} />
       </div>
 
       {/* 시계 (누르면 모양 바꾸기) */}
-      <button type="button" title="Click to switch clock style" onClick={() => void setPrefs({ clockStyle: clockStyle === 'digital' ? 'analog' : 'digital' })} className="mt-3 block w-full">
-        <Clock style={clockStyle} size={112} />
+      <button type="button" title="Click to switch clock style" onClick={() => void setPrefs({ clockStyle: clockStyle === 'digital' ? 'analog' : 'digital' })} className="mt-2 block w-full">
+        <Clock style={clockStyle} size={92} />
       </button>
 
-      <div className="mt-4 px-1">
+      <div className="mt-3 px-1">
         <div className="flex items-baseline gap-2">
           <span className="text-[15px] font-semibold">
             {MONTH_LONG[now.getMonth()]} {now.getDate()}
@@ -88,7 +88,7 @@ export function Sidebar() {
         {dayInfo(todayStr()).holiday && <div className="mt-1 text-[12px] font-medium text-sun">{dayInfo(todayStr()).holiday}</div>}
         <DayArc now={now} start={app?.dayStart ?? '08:00'} end={app?.dayEnd ?? '19:00'} />
         {p && (
-          <div className="tabular mt-2 flex gap-3 text-[10.5px] text-faint">
+          <div className="tabular mt-1.5 flex gap-3 text-[10.5px] text-faint">
             <span>
               Month <span className="text-muted"><RollNumber value={Math.round(p.month * 100)} />%</span>
             </span>
@@ -99,7 +99,7 @@ export function Sidebar() {
         )}
       </div>
 
-      <div className="mt-6 space-y-px">
+      <div className="mt-4 space-y-px">
         {NAV.map((n) => {
           const active = tab === n.tab;
           return (
@@ -107,7 +107,7 @@ export function Sidebar() {
               key={n.tab}
               type="button"
               onClick={() => go(n.tab, n.tab === 'day' ? { day: todayStr() } : {})}
-              className={`relative flex w-full items-center gap-3 rounded-md py-2 pr-2 pl-3 text-[13px] transition-colors ${active ? 'bg-surface font-medium text-ink' : 'text-muted hover:text-ink'}`}
+              className={`relative flex w-full items-center gap-3 rounded-md py-1.5 pr-2 pl-3 text-[13px] transition-colors ${active ? 'bg-surface font-medium text-ink' : 'text-muted hover:text-ink'}`}
             >
               {active && <span className="absolute top-1/2 left-0 h-4 w-[2px] -translate-y-1/2 rounded-full bg-accent" />}
               <Icon name={n.icon} size={15} className={active ? 'text-ink' : 'text-faint'} />
@@ -120,17 +120,17 @@ export function Sidebar() {
 
       {Feature && <Feature />}
 
-      <div className="mt-auto space-y-px border-t border-line pt-2">
+      <div className="mt-auto space-y-px border-t border-line pt-1.5">
         <button
           type="button"
           onClick={() => setChatOpen(!chatOpen)}
-          className={`flex w-full items-center gap-3 rounded-md py-2 pr-2 pl-3 text-[13px] ${chatOpen ? 'text-ink' : 'text-muted hover:text-ink'}`}
+          className={`flex w-full items-center gap-3 rounded-md py-1.5 pr-2 pl-3 text-[13px] ${chatOpen ? 'text-ink' : 'text-muted hover:text-ink'}`}
         >
           <Icon name="chat" size={15} className={chatOpen ? 'text-accent' : 'text-faint'} />
           Claude
           <span className={`ml-auto h-1.5 w-1.5 rounded-full ${chatOpen ? 'bg-accent' : 'bg-line'}`} />
         </button>
-        <button type="button" onClick={() => setSettingsOpen(true)} className="flex w-full items-center gap-3 rounded-md py-2 pr-2 pl-3 text-[13px] text-muted hover:text-ink">
+        <button type="button" onClick={() => setSettingsOpen(true)} className="flex w-full items-center gap-3 rounded-md py-1.5 pr-2 pl-3 text-[13px] text-muted hover:text-ink">
           <Icon name="settings" size={15} className="text-faint" />
           Settings
         </button>

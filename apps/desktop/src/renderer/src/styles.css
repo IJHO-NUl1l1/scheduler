@@ -526,8 +526,11 @@ h3 {
   display: block;
   line-height: 1.2;
 }
+/* will-change: 전환 동안만 GPU 레이어가 생겼다 사라지면 소수점 좌표가 다르게 반올림돼
+   주변(목표 달력 박스 등)이 1px 내려갔다 올라온다. 레이어를 계속 두어 그 순간을 없앤다 */
 .roll-strip {
   transition: transform 0.65s cubic-bezier(0.22, 0.8, 0.24, 1);
+  will-change: transform;
 }
 .gauge-fill,
 .progress-fill {

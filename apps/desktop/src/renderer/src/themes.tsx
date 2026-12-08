@@ -378,10 +378,10 @@ function SidebarTree() {
   }, [tab]);
   // 가로:세로 비율을 늘 같게 (공간이 길어져도 홀쭉해지지 않게): 폭이 모자라면 높이를 줄인다
   const RATIO = 0.8;
-  const h = Math.round(Math.min(size.h - 24, 300, size.w / RATIO));
+  const h = Math.round(Math.min(size.h - 8, 300, size.w / RATIO));
   return (
-    <div ref={box} className="flex min-h-0 flex-1 items-end justify-center overflow-hidden py-3">
-      {h >= 80 && size.w > 0 && <SpiralTree width={Math.round(h * RATIO)} height={h} pulse={pulse} build={2600} paused={introOn} />}
+    <div ref={box} className="flex min-h-0 flex-1 items-end justify-center overflow-hidden py-1">
+      {h >= 64 && size.w > 0 && <SpiralTree width={Math.round(h * RATIO)} height={h} pulse={pulse} build={2600} paused={introOn} />}
     </div>
   );
 }
