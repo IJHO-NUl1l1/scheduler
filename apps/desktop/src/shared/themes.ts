@@ -49,8 +49,6 @@ export interface FontDef {
   tag?: string;
   /** CSS font-family */
   family: string;
-  /** 알림 팝업이 쓸 글꼴 파일 (node 모듈 경로). 없으면 시스템 글꼴 */
-  file?: string;
 }
 
 export const FONTS: FontDef[] = [
@@ -59,14 +57,12 @@ export const FONTS: FontDef[] = [
     name: 'Pretendard',
     tag: 'default',
     family: "'Pretendard Variable', 'Pretendard', 'Malgun Gothic', system-ui, sans-serif",
-    file: 'pretendard/dist/web/variable/woff2/PretendardVariable.woff2',
   },
   {
     id: 'gowun-batang',
     name: '고운바탕',
     tag: '크리스마스',
     family: "'Gowun Batang', 'Pretendard Variable', serif",
-    file: '@fontsource/gowun-batang/files/gowun-batang-korean-400-normal.woff2',
   },
   {
     id: 'malgun',

@@ -1,4 +1,4 @@
-import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { execFile, spawn, spawnSync, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { existsSync, appendFileSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -69,9 +69,11 @@ export function findClaude(): string | undefined {
   return undefined;
 }
 
-export function claudeVersion(exe: string): string | undefined {
-  const r = spawnSync(exe, ['--version'], { encoding: 'utf8', timeout: 15000 });
-  return r.stdout?.trim().split(/\s+/)[0] || undefined;
+/** `claude --version`은 몇 초 걸린다: main을 멈추지 않게 비동기로 */
+export function claudeVersion(exe: string): Promise<string | undefined> {
+  return new Promise((resolve) => {
+    execFile(exe, ['--version'], { encoding: 'utf8', timeout: 15000, windowsHide: true }, (_e, out) => resolve(out?.trim().split(/\s+/)[0] || undefined));
+  });
 }
 
 /** 우리 MCP 서버 실행 설정. Electron 실행 파일을 Node로 써서 별도 Node 설치가 필요 없다 */
@@ -122,8 +124,15 @@ export class ClaudeChat {
   checkInstall(): ClaudeStatus {
     const exe = findClaude();
     const prev = this.status.loggedIn;
-    this.status = exe ? { installed: true, path: exe, ...(claudeVersion(exe) ? { version: claudeVersion(exe)! } : {}) } : { installed: false };
+    this.status = exe ? { installed: true, path: exe } : { installed: false };
     if (prev !== undefined) this.status.loggedIn = prev;
+    // 설치 여부는 바로, 버전은 나중에 채운다 (기다리면 그동안 앱 전체가 멈춘다)
+    if (exe) {
+      const st = this.status;
+      void claudeVersion(exe).then((v) => {
+        if (v && this.status === st) this.status = { ...st, version: v };
+      });
+    }
     return this.status;
   }
 

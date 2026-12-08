@@ -315,6 +315,8 @@ function registerIpc(): void {
     const { weatherCity: _w, ...rest } = patch;
     saveSettings(rest);
     if (patch.theme) win?.setBackgroundColor(NATIVE_THEMES[patch.theme].bg);
+    // 알림 창을 바뀐 테마·글꼴로 미리 다시 만들어 둔다
+    if (patch.theme || patch.font) alerts.warm();
     return prefs();
   });
   handle(CH.getWeather, (force?: boolean) => getWeather(force));

@@ -8,6 +8,7 @@ import { useStore, type Tab } from '../store';
 import { WEEK, dayInfo, parseD, todayStr, useNow, MONTH, MONTH_LONG, WEEK_LONG } from '../lib';
 import { Icon, type IconName } from './ui';
 import { QuickAdd } from './QuickAdd';
+import { TimeField } from './TimeField';
 import { RollNumber } from './Motion';
 
 const NAV: { tab: Tab; label: string; icon: IconName }[] = [
@@ -149,9 +150,9 @@ export function SettingsDialog() {
   if (!settingsOpen || !prefs) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim" onClick={() => setSettingsOpen(false)}>
-      <div className="w-[440px] rounded-2xl border border-line bg-surface shadow-2xl shadow-black/60" onClick={(e) => e.stopPropagation()}>
-        <header className="flex items-center border-b border-line px-5 py-3.5">
-          <h2 className="text-[14px] font-semibold">Settings</h2>
+      <div className="settings-panel relative w-[440px] overflow-hidden rounded-2xl border shadow-2xl shadow-black/60" onClick={(e) => e.stopPropagation()}>
+        <header className="settings-head relative flex items-center px-5 py-3.5">
+          <h2 className="settings-title text-[14px] font-semibold">Settings</h2>
           <span className="ml-2 text-[11px] text-faint">v{app?.version}</span>
           <button type="button" onClick={() => setSettingsOpen(false)} className="ml-auto text-faint hover:text-ink" aria-label="닫기">
             <Icon name="close" size={15} />
@@ -168,7 +169,8 @@ export function SettingsDialog() {
                   key={st}
                   type="button"
                   onClick={() => void setPrefs({ clockStyle: st })}
-                  className={`flex flex-1 flex-col items-center gap-2 rounded-xl border p-3 ${prefs.clockStyle === st ? 'border-accent bg-accent-soft' : 'border-line hover:bg-hover'}`}
+                  data-on={prefs.clockStyle === st ? '' : undefined}
+                  className="settings-opt flex flex-1 flex-col items-center gap-2 rounded-xl border p-3"
                 >
                   <div className="pointer-events-none flex h-[84px] w-full items-center justify-center">
                     <Clock style={st} size={80} />
@@ -184,14 +186,15 @@ export function SettingsDialog() {
               role="switch"
               aria-checked={prefs.theme === 'christmas'}
               onClick={() => void setPrefs({ theme: prefs.theme === 'christmas' ? 'default' : 'christmas' })}
-              className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left ${prefs.theme === 'christmas' ? 'border-accent bg-accent-soft' : 'border-line hover:bg-hover'}`}
+              data-on={prefs.theme === 'christmas' ? '' : undefined}
+              className="settings-opt flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left"
             >
               <span className="flex-1">
                 <span className="block text-[13px]">Christmas</span>
                 <span className="block text-[11px] text-faint">끄면 기본 테마. 색·배경·장식이 통째로 바뀌어요</span>
               </span>
-              <span className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${prefs.theme === 'christmas' ? 'bg-accent' : 'bg-surface-2'}`}>
-                <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-ink transition-[left] ${prefs.theme === 'christmas' ? 'left-[18px]' : 'left-0.5'}`} />
+              <span className="settings-switch relative h-5 w-9 shrink-0 rounded-full transition-colors">
+                <span className={`settings-knob absolute top-0.5 h-4 w-4 rounded-full transition-[left] ${prefs.theme === 'christmas' ? 'left-[18px]' : 'left-0.5'}`} />
               </span>
             </button>
           </SettingRow>
@@ -204,7 +207,8 @@ export function SettingsDialog() {
                     key={f.id}
                     type="button"
                     onClick={() => void setPrefs({ font: f.id })}
-                    className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left ${on ? 'border-accent bg-accent-soft' : 'border-line hover:bg-hover'}`}
+                    data-on={on ? '' : undefined}
+                    className="settings-opt flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left"
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block text-[13px]" style={{ fontFamily: f.family }}>
@@ -214,7 +218,7 @@ export function SettingsDialog() {
                         Todo list · 오늘 할 일 3개 · Dec 25 14:00
                       </span>
                     </span>
-                    {f.tag && <span className={`shrink-0 rounded-md border px-1.5 py-px text-[10.5px] ${on ? 'border-accent/60 text-accent' : 'border-line text-faint'}`}>{f.tag}</span>}
+                    {f.tag && <span className="settings-tag shrink-0 rounded-md border px-1.5 py-px text-[10.5px]">{f.tag}</span>}
                   </button>
                 );
               })}
@@ -227,9 +231,9 @@ export function SettingsDialog() {
                 onChange={(e) => setCity(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && void setPrefs({ weatherCity: city })}
                 placeholder="예: 서울, 수원, 부산"
-                className="flex-1 rounded-lg bg-surface-2 px-3 py-1.5 text-[13px] outline-none focus:bg-hover"
+                className="settings-input flex-1 rounded-lg px-3 py-1.5 text-[13px] outline-none"
               />
-              <button type="button" onClick={() => void setPrefs({ weatherCity: city })} className="rounded-lg bg-surface-2 px-3 text-[12px] text-muted hover:text-ink">
+              <button type="button" onClick={() => void setPrefs({ weatherCity: city })} className="settings-btn rounded-lg px-3 text-[12px]">
                 Apply
               </button>
             </div>
@@ -237,15 +241,15 @@ export function SettingsDialog() {
           </SettingRow>
           <SettingRow label="Working hours">
             <div className="flex items-center gap-2">
-              <input type="time" value={prefs.dayStart} onChange={(e) => e.target.value && void setPrefs({ dayStart: e.target.value })} className="rounded-lg bg-surface-2 px-2.5 py-1.5 text-[13px] outline-none" />
+              <TimeField label="Day starts" value={prefs.dayStart} onChange={(v) => void setPrefs({ dayStart: v })} />
               <span className="text-faint">–</span>
-              <input type="time" value={prefs.dayEnd} onChange={(e) => e.target.value && void setPrefs({ dayEnd: e.target.value })} className="rounded-lg bg-surface-2 px-2.5 py-1.5 text-[13px] outline-none" />
+              <TimeField label="Day ends" value={prefs.dayEnd} onChange={(v) => void setPrefs({ dayEnd: v })} />
             </div>
           </SettingRow>
           <SettingRow label="Time alerts">
             <div className="flex items-center gap-2">
               <span className="flex-1 text-[12px] text-muted">시작 전·시작·종료 때 화면 오른쪽 아래에 떠요</span>
-              <button type="button" onClick={() => void window.planner.previewAlert()} className="shrink-0 rounded-lg bg-surface-2 px-3 py-1.5 text-[12px] text-muted hover:text-ink">
+              <button type="button" onClick={() => void window.planner.previewAlert()} className="settings-btn shrink-0 rounded-lg px-3 py-1.5 text-[12px]">
                 Preview
               </button>
             </div>
@@ -255,10 +259,10 @@ export function SettingsDialog() {
               <span className="min-w-0 flex-1 truncate text-[12px] text-muted" title={app?.vault ?? ''}>
                 {app?.vault}
               </span>
-              <button type="button" onClick={() => void window.planner.showVault()} className="shrink-0 rounded-lg bg-surface-2 px-3 py-1.5 text-[12px] text-muted hover:text-ink">
+              <button type="button" onClick={() => void window.planner.showVault()} className="settings-btn shrink-0 rounded-lg px-3 py-1.5 text-[12px]">
                 Open
               </button>
-              <button type="button" onClick={() => void window.planner.chooseVault()} className="shrink-0 rounded-lg bg-surface-2 px-3 py-1.5 text-[12px] text-muted hover:text-ink">
+              <button type="button" onClick={() => void window.planner.chooseVault()} className="settings-btn shrink-0 rounded-lg px-3 py-1.5 text-[12px]">
                 Change
               </button>
             </div>
@@ -303,7 +307,7 @@ function Account() {
   const [waiting, setWaiting] = useState(false);
   // 다시 열면 앞의 시도가 취소로 끝난다. 마지막 시도가 끝났을 때만 대기를 푼다
   const attempt = useRef(0);
-  const button = 'shrink-0 rounded-lg bg-surface-2 px-3 py-1.5 text-[12px] text-muted hover:text-ink';
+  const button = 'settings-btn shrink-0 rounded-lg px-3 py-1.5 text-[12px]';
   const link = 'text-[11px] text-faint hover:text-ink';
   const remove = async () => {
     const ok = await ask({
@@ -376,7 +380,7 @@ function Account() {
 function SettingRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <div className="mb-2 text-[11.5px] font-medium text-muted">{label}</div>
+      <div className="settings-label mb-2 text-[11.5px] font-medium">{label}</div>
       {children}
     </div>
   );

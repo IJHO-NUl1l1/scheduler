@@ -25,6 +25,8 @@ export class AlertScheduler {
 
   start(): void {
     this.load();
+    // 첫 알림(미리보기 포함)도 바로 뜨게 빈 알림 창을 미리 만들어 둔다
+    this.warm();
     this.timer = setInterval(() => void this.tick(), 30_000);
     void this.tick();
   }
@@ -86,6 +88,10 @@ export class AlertScheduler {
       }
     }
     this.save();
+  }
+
+  warm(): void {
+    this.notifier.warm();
   }
 
   /** 설정의 미리보기 */

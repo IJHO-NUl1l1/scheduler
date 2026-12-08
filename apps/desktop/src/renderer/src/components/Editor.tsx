@@ -3,6 +3,7 @@ import type { Priority } from '@scheduler/core/pure';
 import { useStore } from '../store';
 import { addDaysStr, fmtShortDate, todayStr } from '../lib';
 import { Icon, IconButton, Segmented } from './ui';
+import { TimeField } from './TimeField';
 
 /**
  * 항목 편집 패널 (오른쪽). 바꾸는 즉시 파일에 반영되고 하단에 되돌리기가 뜬다.
@@ -144,9 +145,30 @@ export function Editor() {
         {!isGoal && item.kind !== 'allday' && (
           <Field label="Time">
             <div className="flex items-center gap-1.5">
-              <input type="time" step={900} value={start} onChange={(e) => setStart(e.target.value)} onBlur={() => saveTime(start, end)} className="rounded-lg bg-surface-2 px-2.5 py-1.5 text-[13px] outline-none" />
+              <TimeField
+                label="Start"
+                step={15}
+                value={start}
+                onChange={(v) => {
+                  setStart(v);
+                  saveTime(v, end);
+                }}
+              />
               <span className="text-faint">–</span>
-              <input type="time" step={900} value={end} onChange={(e) => setEnd(e.target.value)} onBlur={() => saveTime(start, end)} className="rounded-lg bg-surface-2 px-2.5 py-1.5 text-[13px] outline-none" />
+              <TimeField
+                label="End"
+                step={15}
+                value={end}
+                placeholder="End"
+                onChange={(v) => {
+                  setEnd(v);
+                  saveTime(start, v);
+                }}
+                onClear={() => {
+                  setEnd('');
+                  saveTime(start, '');
+                }}
+              />
               {item.time && <Pill onClick={() => void op('setTime', ref)}>Clear time</Pill>}
             </div>
             {end && start && end <= start && <p className="mt-1 text-[11px] text-warn">끝 시간이 시작보다 빨라요</p>}
