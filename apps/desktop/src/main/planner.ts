@@ -11,8 +11,8 @@ const hash = (s: string) => createHash('sha1').update(s).digest('hex');
 interface Tx {
   /** 작업 전 내용 (null = 파일이 없었음) */
   before: Map<string, string | null>;
-  /** 작업 후 내용 */
-  after: Map<string, string>;
+  /** 작업 후 내용 (null = 지움) */
+  after: Map<string, string | null>;
 }
 
 /**
@@ -29,6 +29,12 @@ class RecordingVault extends Vault {
     if (this.tx && !this.tx.before.has(rel)) this.tx.before.set(rel, await this.read(rel));
     await super.writeAtomic(rel, content);
     this.tx?.after.set(rel, content);
+  }
+
+  override async remove(rel: string): Promise<void> {
+    if (this.tx && !this.tx.before.has(rel)) this.tx.before.set(rel, await this.read(rel));
+    await super.remove(rel);
+    this.tx?.after.set(rel, null);
   }
 }
 
@@ -58,6 +64,7 @@ export class PlannerService {
     this.close();
     this.rv = new RecordingVault(root, {
       onWrite: (rel, content) => this.selfWrites.set(rel, hash(content)),
+      onRemove: (rel) => this.recentlyRemoved.add(rel),
     });
     this.watcher = watch(root, {
       ignoreInitial: true,

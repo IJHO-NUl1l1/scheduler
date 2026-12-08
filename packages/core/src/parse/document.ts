@@ -1,12 +1,25 @@
 import YAML from 'yaml';
 import type { Item, NoteType } from '../model.js';
 import { parseLine } from './line.js';
+import { parseHeadingTitle, parseMeta, type HeadingMeta, type HeadingTitle } from '../roadmap-format.js';
 
 /** 항목을 읽는 섹션. 그 밖의 섹션(메모 등)은 보존만 한다 */
 export const ITEM_SECTIONS = ['할 일', '일정', '목표'] as const;
 export const TASK_SECTION = '할 일';
 export const GOAL_SECTION = '목표';
 export const MEMO_SECTION = '메모';
+
+/** 로드맵 파일의 제목 (`##` 대제목, `###` 이하 소제목) */
+export interface Heading {
+  level: 2 | 3;
+  line: number;
+  title: HeadingTitle;
+  meta: HeadingMeta;
+  /** 설정 줄(`>`) 범위 [start, end). 없으면 start === end === line + 1 */
+  metaRange: [number, number];
+  /** 소제목이면 속한 대제목 줄 번호 */
+  parentLine?: number;
+}
 
 export interface Section {
   title: string;
@@ -30,6 +43,8 @@ export interface ParsedDocument {
   frontmatterRange?: [number, number];
   sections: Section[];
   items: Item[];
+  /** Roadmap 파일만. 그 밖에는 빈 배열 */
+  headings: Heading[];
 }
 
 const DAILY_RE = /^Daily\/(\d{4}-\d{2}-\d{2})\.md$/;
@@ -42,6 +57,9 @@ export function classifyPath(file: string): { type: NoteType; key?: string } {
   if ((m = MONTHLY_RE.exec(file))) return { type: 'monthly', key: m[1] };
   if ((m = YEARLY_RE.exec(file))) return { type: 'yearly', key: m[1] };
   if (file === 'Inbox.md') return { type: 'inbox' };
+  if (file === 'Roadmap/_categories.md') return { type: 'categories' };
+  if (file === 'Roadmap/_everyday.md') return { type: 'everyday' };
+  if ((m = /^Roadmap\/([^/_.][^/]*)\.md$/.exec(file))) return { type: 'roadmap', key: m[1] };
   return { type: 'other' };
 }
 
@@ -106,14 +124,41 @@ export function parseDocument(content: string, file: string): ParsedDocument {
   }
   sections.push(current);
 
+  // 로드맵 계열 파일은 제목이 자유라서 모든 섹션의 목록 줄을 항목으로 읽는다
+  const freeSections = type === 'roadmap' || type === 'everyday' || type === 'categories';
+  const headings: Heading[] = [];
+  const headingAt = new Map<number, Heading>();
+  if (type === 'roadmap') {
+    let top: Heading | undefined;
+    for (let i = bodyStart; i < lines.length; i++) {
+      if (inCode[i]) continue;
+      const hm = /^(#{2,6})\s+(.+?)\s*$/.exec(lines[i] ?? '');
+      if (!hm) continue;
+      const level = hm[1]!.length === 2 ? 2 : 3;
+      let e = i + 1;
+      while (e < lines.length && !inCode[e] && /^\s*>/.test(lines[e] ?? '')) e++;
+      const h: Heading = { level, line: i, title: parseHeadingTitle(hm[2]!), meta: parseMeta(lines.slice(i + 1, e)), metaRange: [i + 1, e] };
+      if (level === 2) top = h;
+      else if (top) h.parentLine = top.line;
+      headings.push(h);
+      headingAt.set(i, h);
+    }
+  }
+
   const items: Item[] = [];
   for (const sec of sections) {
-    const isItemSection = (ITEM_SECTIONS as readonly string[]).includes(sec.title);
+    const isItemSection = freeSections || (ITEM_SECTIONS as readonly string[]).includes(sec.title);
     if (!isItemSection) continue;
     const legacyEvents = sec.title === '일정';
     const stack: { indent: number; line: number }[] = [];
+    let near: number | undefined = sec.headingLine >= 0 && headingAt.has(sec.headingLine) ? sec.headingLine : undefined;
     for (let i = sec.start; i < sec.end; i++) {
       if (inCode[i]) continue;
+      if (headingAt.has(i)) {
+        near = i;
+        stack.length = 0;
+        continue;
+      }
       const raw = lines[i] ?? '';
       const parsed = parseLine(raw);
       if (!parsed) continue;
@@ -134,6 +179,7 @@ export function parseDocument(content: string, file: string): ParsedDocument {
       };
       if (parent) item.parentLine = parent.line;
       if (type === 'daily' && key) item.fileDate = key;
+      if (near !== undefined) item.headingLine = near;
       items.push(item);
       stack.push({ indent, line: i });
     }
@@ -147,6 +193,7 @@ export function parseDocument(content: string, file: string): ParsedDocument {
     frontmatter: fm.data,
     sections,
     items,
+    headings,
   };
   if (key) doc.key = key;
   if (fm.range) doc.frontmatterRange = fm.range;

@@ -16,7 +16,7 @@ const NAV: { tab: Tab; label: string; icon: IconName }[] = [
   { tab: 'day', label: 'Daily', icon: 'day' },
   { tab: 'calendar', label: 'Calendar', icon: 'calendar' },
   { tab: 'goals', label: 'Goals', icon: 'goals' },
-  { tab: 'inbox', label: 'Backlog', icon: 'inbox' },
+  { tab: 'roadmap', label: 'Roadmap', icon: 'inbox' },
 ];
 
 /**
@@ -58,7 +58,7 @@ export function Sidebar() {
   const { tab, go, home, app, chatOpen, setChatOpen, prefs, setPrefs, weather, weatherError, loadWeather, setSettingsOpen } = useStore();
   const now = useNow();
   const open = home?.today.items.filter((x) => x.item.kind === 'task' && !x.item.done).length ?? 0;
-  const counts: Partial<Record<Tab, number>> = { day: open, inbox: home?.inbox.length ?? 0 };
+  const counts: Partial<Record<Tab, number>> = { day: open, roadmap: home?.inbox.length ?? 0 };
   const p = home?.progress;
   const clockStyle = prefs?.clockStyle ?? 'digital';
   const { SidebarOrnament: Ornament, SidebarFeature: Feature } = useTheme();
@@ -244,6 +244,51 @@ export function SettingsDialog() {
               <TimeField label="Day starts" value={prefs.dayStart} onChange={(v) => void setPrefs({ dayStart: v })} />
               <span className="text-faint">–</span>
               <TimeField label="Day ends" value={prefs.dayEnd} onChange={(v) => void setPrefs({ dayEnd: v })} />
+            </div>
+          </SettingRow>
+          <SettingRow label="Roadmap auto schedule">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {([
+                [0, 'Off'],
+                [1, '1'],
+                [2, '2'],
+                [3, '3'],
+                [5, '5'],
+                [99, 'No limit'],
+              ] as const).map(([n, l]) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => void setPrefs({ autoPullCap: n })}
+                  data-on={prefs.autoPullCap === n ? '' : undefined}
+                  className="settings-opt rounded-lg border px-2.5 py-1 text-[12px]"
+                >
+                  {l}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1 text-[11px] text-faint">제목에 꺼내기 규칙(예: 1/day 평일)이 있으면 하루 처음 열 때 그날 할 일로 꺼내요. 하루 최대 개수예요.</p>
+          </SettingRow>
+          <SettingRow label="Category color">
+            <div className="flex items-center gap-1.5">
+              {([
+                ['bar', 'Bar only'],
+                ['light', 'Light'],
+                ['strong', 'Strong'],
+              ] as const).map(([v, l]) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => void setPrefs({ catTint: v })}
+                  data-on={prefs.catTint === v ? '' : undefined}
+                  className="settings-opt flex items-center gap-2 rounded-lg border px-2.5 py-1 text-[12px]"
+                >
+                  <span className="relative h-3.5 w-6 overflow-hidden rounded-[3px]" style={{ background: v === 'bar' ? 'transparent' : `color-mix(in srgb, #8b5cf6 ${v === 'light' ? 18 : 34}%, transparent)` }}>
+                    <span className="absolute top-0.5 bottom-0.5 left-0.5 w-[2px] rounded bg-[#8b5cf6]" />
+                  </span>
+                  {l}
+                </button>
+              ))}
             </div>
           </SettingRow>
           <SettingRow label="Time alerts">

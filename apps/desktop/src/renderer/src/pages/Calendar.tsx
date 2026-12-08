@@ -4,7 +4,7 @@ import { useStore } from '../store';
 import { dayInfo, weekHeadTone, WEEK, addDaysStr, addMonths, dayOrder, fmtMonth, fmtShortDate, fmtTime, monthDays, parseD, statusFor, todayStr, useNow, weekStartOf, WEEK_LONG } from '../lib';
 import { PageBody, PageHeader } from '../components/Shell';
 import { QuickAdd } from '../components/QuickAdd';
-import { ItemTree } from '../components/ItemRow';
+import { ItemTree, useItemText } from '../components/ItemRow';
 import { useDrag, useIsOver, useItemDrag } from '../drag';
 import { Card, Empty, Pager, Segmented } from '../components/ui';
 import { useTheme } from '../themes';
@@ -69,6 +69,7 @@ function useDrop(date: string) {
 
 function Chip({ item, date }: { item: Item; date: string }) {
   const edit = useStore((s) => s.edit);
+  const itemText = useItemText();
   const now = useNow();
   const done = item.kind === 'task' && item.done;
   const st = statusFor(item, date, now);
@@ -87,17 +88,25 @@ function Chip({ item, date }: { item: Item; date: string }) {
     >
       {item.kind === 'task' && <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${done ? 'bg-faint' : 'bg-accent'}`} />}
       {item.time && <span className="tabular shrink-0 text-muted">{item.time.start}</span>}
-      <span className="truncate">{item.text}</span>
+      <span className="truncate">{itemText(item.text)}</span>
     </div>
   );
 }
 
+/** 달력에는 매일 나오는 루틴 항목을 넣지 않는다 (칸마다 반복돼서 가린다) */
+function useNotRoutine(): (i: Item) => boolean {
+  const routines = useStore((s) => s.routines);
+  const ids = new Set(routines.map((r) => r.id));
+  return (i) => !i.origin || !ids.has(i.origin);
+}
+
 function DayCell({ date, view, inMonth }: { date: string; view?: DayView; inMonth: boolean }) {
+  const notRoutine = useNotRoutine();
   const { go } = useStore();
   const [adding, setAdding] = useState(false);
   const { over, props } = useDrop(date);
   const today = todayStr();
-  const items = dayOrder((view?.items ?? []).filter((i) => i.kind !== 'note' && i.parentLine === undefined));
+  const items = dayOrder((view?.items ?? []).filter((i) => i.kind !== 'note' && i.parentLine === undefined && notRoutine(i)));
   const max = view?.headline ? 3 : 4;
   const d = parseD(date);
   const info = dayInfo(date);
@@ -183,11 +192,12 @@ function WeekColumns({ start, byDate }: { start: string; byDate: Map<string, Day
 }
 
 function WeekColumn({ date, view }: { date: string; view?: DayView }) {
+  const notRoutine = useNotRoutine();
   const { go } = useStore();
   const { over, props } = useDrop(date);
   const today = todayStr();
   const d = parseD(date);
-  const items = dayOrder((view?.items ?? []).filter((i) => i.kind !== 'note' && i.parentLine === undefined));
+  const items = dayOrder((view?.items ?? []).filter((i) => i.kind !== 'note' && i.parentLine === undefined && notRoutine(i)));
   const info = dayInfo(date);
   return (
     <div {...props} className={`flex min-h-[420px] flex-col rounded-xl border border-line/60 p-2 ${over ? 'bg-accent-soft ring-2 ring-accent' : date === today ? 'bg-surface-2' : 'bg-surface'}`}>

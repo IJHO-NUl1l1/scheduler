@@ -799,3 +799,83 @@ h3 {
 :root[data-theme='christmas'] .time-clear:hover {
   background: #1b3326;
 }
+
+/* ── 카테고리 색 (할 일 줄) ──
+   --cat: 카테고리 색. 배경은 아주 옅게(글이 잘 읽히게), 왼쪽에 3px 막대. 테마와 상관없이 같은 색 */
+.cat-row {
+  isolation: isolate;
+}
+.cat-row::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--cat) 4.5%, transparent);
+  pointer-events: none;
+}
+.cat-row:hover::before {
+  background: color-mix(in srgb, var(--cat) 9%, transparent);
+}
+.cat-bar {
+  position: absolute;
+  left: 2px;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--cat);
+  pointer-events: none;
+}
+.reps-chip {
+  border-radius: 5px;
+  padding: 0 5px;
+  font-size: 10.5px;
+  line-height: 16px;
+  color: var(--color-muted);
+  background: color-mix(in srgb, var(--color-muted) 12%, transparent);
+}
+.cat-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--cat);
+  flex-shrink: 0;
+}
+/* 카테고리 색 진하기 (설정 Category color): html[data-cat-tint] */
+:root[data-cat-tint='bar'] .cat-row::before {
+  display: none;
+}
+:root[data-cat-tint='strong'] .cat-row::before {
+  background: color-mix(in srgb, var(--cat) 10%, transparent);
+}
+:root[data-cat-tint='strong'] .cat-row:hover::before {
+  background: color-mix(in srgb, var(--cat) 16%, transparent);
+}
+
+/* 타임라인 블록: 놓은 뒤·다시 배치될 때 부드럽게 옮겨 간다. 끄는 중에는 15분 칸 사이를 짧게 미끄러진다 */
+.tl-block {
+  transition:
+    top 0.24s cubic-bezier(0.2, 0.8, 0.2, 1),
+    height 0.24s cubic-bezier(0.2, 0.8, 0.2, 1),
+    left 0.24s cubic-bezier(0.2, 0.8, 0.2, 1),
+    width 0.24s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.15s,
+    transform 0.15s,
+    opacity 0.15s;
+}
+.tl-block[data-dragging] {
+  transition:
+    top 0.07s ease-out,
+    height 0.07s ease-out,
+    box-shadow 0.15s,
+    transform 0.15s,
+    opacity 0.15s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tl-block,
+  .tl-block[data-dragging] {
+    transition: none;
+  }
+}

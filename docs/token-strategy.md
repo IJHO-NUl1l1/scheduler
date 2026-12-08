@@ -20,7 +20,7 @@
 | # | 방법 | 원리 | 우리 프로젝트 적용 | 상태 |
 |---|---|---|---|---|
 | 1 | **시스템 프롬프트 최소화** | 기본 Claude Code 프롬프트는 코딩용이라 약 2.7만 토큰 | `--system-prompt`로 10줄짜리 플래너 전용 프롬프트로 교체 (`apps/desktop/src/main/claude.ts`) | 적용 |
-| 2 | **안 쓰는 도구·설정 끄기** | 도구 정의도 매번 보내짐 | `--tools ""`(내장 도구 끔), `--disable-slash-commands`, `--setting-sources ""`, `--strict-mcp-config` → planner 도구만 남김 | 적용 |
+| 2 | **안 쓰는 도구·설정 끄기** | 도구 정의도 매번 보내짐 | `--tools WebFetch`(내장 도구는 링크 읽기만), `--disable-slash-commands`, `--setting-sources ""`, `--strict-mcp-config` → planner 도구 + WebFetch. WebFetch는 링크가 없는 턴에도 항상 켠다(도구 목록이 바뀌면 캐시가 깨짐). 열 수 있는 도메인은 `--allowedTools WebFetch(domain:…)`로 그 대화에서 사용자가 보낸 링크의 도메인 + GitHub만 | 적용 |
 | 3 | **프롬프트 캐시 유지** | 앞부분이 글자 하나까지 같으면 캐시에서 읽음 (API 요금 기준 일반 입력의 10%) | 시스템 프롬프트에 날짜·상태 같은 바뀌는 값을 넣지 않음. 모드가 달라도 같은 프롬프트 사용. 바뀌는 정보는 메시지 쪽에 | 적용 |
 | 4 | **필요한 정보 미리 넣기** | Claude가 조회하러 가는 왕복 1번 = 머리 전체 1번 | 앱이 오늘 상황(`renderToday`)을 메시지 앞에 넣어줌. 볼트가 바뀌었을 때만 다시 넣음 | 적용 |
 | 5 | **여러 개는 한 번에** | 할 일 5개를 add_task 5번 = 왕복 5번 | MCP에 `add_tasks`(일괄 추가) 추가, 프롬프트로 사용 지시 | 적용 |

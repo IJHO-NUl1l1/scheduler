@@ -35,8 +35,20 @@ describe('planner MCP', () => {
     expect(tools.map((t) => t.name).sort()).toEqual(
       [
         'add_event',
+        'add_everyday',
+        'add_roadmap_heading',
+        'add_roadmap_items',
+        'add_roadmap_section',
         'add_task',
         'add_tasks',
+        'edit_category',
+        'get_roadmap',
+        'schedule_from_roadmap',
+        'set_categories',
+        'set_routine_done',
+        'tag_items',
+        'update_roadmap_heading',
+        'update_roadmap_section',
         'complete_task',
         'delete_task',
         'get_day',
@@ -99,6 +111,40 @@ describe('planner MCP', () => {
     expect(r.text).toContain('실패: 날짜 없는 일정');
     const file = await readFile(path.join(root, 'Daily/2026-11-26.md'), 'utf8');
     expect(file).toMatch(/- \[ \] 10:00-11:00 보고서 🆔 \w{6}\n- 14:00 회의 🆔 \w{6}/u);
+  });
+
+  it('로드맵: 카테고리 → 항목 넣기 → 제목 설정 → 배치 → 루틴', async () => {
+    const cats = await call('set_categories', {
+      categories: [
+        { name: '공부', tag: 'study' },
+        { name: '프로그래밍', tag: 'programming', color: '#8b5cf6' },
+        { name: '운동', tag: 'workout' },
+      ],
+    });
+    expect(cats.text).toBe('카테고리: 공부 #study #5b7cfa · 프로그래밍 #programming #8b5cf6 · 운동 #workout #22a06b');
+    await call('add_roadmap_section', { name: '공부', kind: 'study', tags: ['study'] });
+    const added = await call('add_roadmap_items', { section: '공부', heading: 'Ethernaut', subheading: '입문', items: ['00 Hello', '01 Fallback', '02 Fallout'] });
+    expect(added.text).toMatch(/^공부 > Ethernaut > 입문에 3개 넣음/);
+    const upd = await call('update_roadmap_heading', { section: '공부', heading: 'Ethernaut', tags: ['programming'], cadence: '1/day 평일', template: ['풀기', 'velog'] });
+    expect(upd.isError).toBe(false);
+
+    // 2026-11-24는 화요일 → 화·수·목
+    const sch = await call('schedule_from_roadmap', { section: '공부', heading: 'Ethernaut' });
+    expect(sch.text).toContain('3개 배치함: 2026-11-24 ~ 2026-11-26');
+    const day = await readFile(path.join(root, 'Daily/2026-11-24.md'), 'utf8');
+    expect(day).toMatch(/- \[ \] 00 Hello #programming 📌 \w{6} 🆔 \w{6}\n {2}- \[ \] 풀기 🆔 \w{6}\n {2}- \[ \] velog 🆔 \w{6}/u);
+
+    const view = await call('get_roadmap', {});
+    expect(view.text).toContain('# 섹션 공부 (study #study, 0/3)');
+    expect(view.text).toContain('## Ethernaut #programming 0/3 [꺼내기 1/day 평일 · 하위 템플릿 풀기, velog]');
+    expect(view.text).toContain('### 입문 #programming(상속) 0/3');
+    expect(view.text).toContain('00 Hello (예정 2026-11-24, ref:');
+
+    const r = await call('add_everyday', { text: '스쿼트 3×15 #workout' });
+    const id = /ref: (\w+)/.exec(r.text)![1]!;
+    await call('set_routine_done', { ref: id });
+    expect(await readFile(path.join(root, 'Daily/2026-11-24.md'), 'utf8')).toMatch(new RegExp(`- \\[x\\] 스쿼트 3×15 #workout 📌 ${id} 🆔 \\w{6} ✅ 2026-11-24`, 'u'));
+    expect((await call('edit_category', { tag: 'nope', remove: true })).isError).toBe(true);
   });
 
   it('오류는 isError와 문장으로', async () => {

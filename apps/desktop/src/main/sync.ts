@@ -2,11 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import {
+  FILE_GROUPS,
   ITEM_GROUPS,
   ITEM_SECTIONS,
   NOTE_GROUPS,
   assignIds,
   diffRow,
+  isWholeFile,
   itemNotes,
   mergeRow,
   nextHlc,
@@ -34,7 +36,7 @@ import type { SyncStatus } from '../shared/api';
  * 상태(state)는 "파일에 적혀 있는 내용"과 항상 같아야 한다. 그래서 파일을 쓴 다음에만 저장한다.
  */
 
-type Table = 'items' | 'day_notes';
+type Table = 'items' | 'day_notes' | 'files';
 type Row = Record<string, unknown> & { clocks: Clocks; deleted: boolean };
 export type RemoteRow = Row & { table: Table };
 
@@ -73,7 +75,7 @@ interface State {
   entries: Record<string, Entry>;
 }
 
-const GROUPS: Record<Table, Groups> = { items: ITEM_GROUPS, day_notes: NOTE_GROUPS };
+const GROUPS: Record<Table, Groups> = { items: ITEM_GROUPS, day_notes: NOTE_GROUPS, files: FILE_GROUPS };
 const LOCAL_DELAY = 2_000;
 const RETRY_DELAY = 30_000;
 const POLL_INTERVAL = 5 * 60_000;
@@ -199,22 +201,34 @@ export class SyncEngine {
       // 아직 모르는 파일의 빈 칸은 "지움"이 아니다
       await this.record(key, 'day_notes', entries[key] ? note : withoutNulls(note), doc.file);
     }
+    // 로드맵은 파일을 통째로
+    const wholes: ParsedDocument[] = [];
+    for (const file of await vault.listWholeFiles()) {
+      const [content, doc] = await Promise.all([vault.read(file), vault.readDoc(file)]);
+      if (content === null || !doc) continue;
+      wholes.push(doc);
+      live.add(`f:${file}`);
+      await this.record(`f:${file}`, 'files', { path: file, content, deleted: false }, file);
+    }
 
     // 폴더가 비었거나 연결이 끊긴 것을 "모두 삭제"로 보고 서버까지 지우지 않게, 대부분이 사라졌으면 파일을 되살린다
     const known = Object.entries(entries).filter(([, e]) => !e.row.deleted && fileOf(e) !== null);
     const items = known.filter(([, e]) => e.table === 'items');
     const gone = known.filter(([key]) => !live.has(key));
     const lost = gone.filter(([, e]) => e.table === 'items').length;
-    if (lost && (!docs.length || (lost >= 5 && lost >= items.length * 0.8))) {
-      console.warn(`[sync] 항목 ${items.length}개 중 ${lost}개가 사라져서 파일을 되살립니다`);
-      await this.write(entries, new Set(gone.map(([, e]) => fileOf(e)!)), new Map(docs.map((d) => [d.file, d])));
+    const files = known.filter(([, e]) => e.table === 'files').length;
+    const lostFiles = gone.filter(([, e]) => e.table === 'files').length;
+    const all = new Map([...docs, ...wholes].map((d) => [d.file, d]));
+    if ((lost && (!docs.length || (lost >= 5 && lost >= items.length * 0.8))) || (lostFiles >= 3 && lostFiles === files)) {
+      console.warn(`[sync] 항목 ${items.length}개 중 ${lost}개, 로드맵 파일 ${files}개 중 ${lostFiles}개가 사라져서 파일을 되살립니다`);
+      await this.write(entries, new Set(gone.map(([, e]) => fileOf(e)!)), all);
       throw new Restart();
     }
     for (const [key, e] of gone) {
       const empty = Object.fromEntries(Object.keys(NOTE_GROUPS).map((c) => [c, null]));
-      await this.record(key, e.table, e.table === 'items' ? { deleted: true } : { ...empty, deleted: false }, fileOf(e)!);
+      await this.record(key, e.table, e.table === 'day_notes' ? { ...empty, deleted: false } : { deleted: true }, fileOf(e)!);
     }
-    return new Map(docs.map((d) => [d.file, d]));
+    return all;
   }
 
   /** 마지막 상태와 다르면 바뀐 묶음을 기록한다. 시각은 파일을 고친 때로 해서, 꺼져 있던 동안의 수정도 제때로 친다 */
@@ -261,7 +275,7 @@ export class SyncEngine {
 
   private accept(entries: Record<string, Entry>, remote: RemoteRow, files: Set<string>, clash: string[]): void {
     const { table, rev: _r, updated_at: _u, device_id: _d, source: _s, extra: _e, ...row } = remote;
-    const key = table === 'items' ? `i:${row['id']}` : `n:${row['scope']}:${row['scope_key']}`;
+    const key = table === 'items' ? `i:${row['id']}` : table === 'files' ? `f:${row['path']}` : `n:${row['scope']}:${row['scope_key']}`;
     const e = entries[key];
     if (e && e.row['origin'] !== row['origin'] && table === 'items') {
       // 볼트를 복사한 PC라면 같은 항목이다. 내용도 위치도 다르면 우연히 ID가 겹친 다른 항목
@@ -276,7 +290,8 @@ export class SyncEngine {
     entries[key] = after;
     if (e && !diffRow<Row>(e.row, merged, GROUPS[table], '-')) return;
     for (const x of [e, after]) {
-      const file = x && !x.row.deleted ? fileOf(x) : null;
+      // 통째 파일은 지워진 것도 반영한다 (파일 삭제)
+      const file = x && (!x.row.deleted || table === 'files') ? fileOf(x) : null;
       if (file) files.add(file);
     }
   }
@@ -286,10 +301,12 @@ export class SyncEngine {
     const { vault } = this.deps;
     const rows = new Map<string, ItemData[]>([...files].map((f) => [f, []]));
     const notes = new Map<string, NoteData>();
+    const wholes = new Map<string, string | null>([...files].filter(isWholeFile).map((f) => [f, null]));
     for (const e of Object.values(entries)) {
       const file = e.row.deleted ? null : fileOf(e);
       if (!file || !files.has(file)) continue;
-      if (e.table === 'items') rows.get(file)!.push(e.row as unknown as ItemData);
+      if (e.table === 'files') wholes.set(file, e.row['content'] as string);
+      else if (e.table === 'items') rows.get(file)!.push(e.row as unknown as ItemData);
       else notes.set(file, { headline: null, memo: null, extra_sections: null, frontmatter_extra: null, ...(e.row as Partial<NoteData>) } as NoteData);
     }
     // 하나라도 그 사이 바뀌었으면 쓰기 전에 그만둔다
@@ -301,7 +318,11 @@ export class SyncEngine {
       const here = new Set(docs.get(f)?.items.map((i) => i.id));
       return rows.get(f)!.some((r) => !here.has(r.id));
     };
-    for (const f of [...files].sort((a, b) => Number(gains(b)) - Number(gains(a)))) {
+    for (const [f, content] of wholes) {
+      if (content === null) await vault.remove(f);
+      else if ((await vault.read(f)) !== content) await vault.writeAtomic(f, content);
+    }
+    for (const f of [...files].filter((f) => !wholes.has(f)).sort((a, b) => Number(gains(b)) - Number(gains(a)))) {
       await this.modify(f, docs.get(f), (doc) => {
         const lines = writeItems(doc, rows.get(f)!, attached);
         const note = notes.get(f);
@@ -341,8 +362,9 @@ export class SyncEngine {
       const { results } = await this.deps.remote.push(
         device,
         batch.map((e) => {
-          const { id, origin, scope, scope_key } = e.row;
-          return { table: e.table, ...(e.table === 'items' ? { id, origin } : { scope, scope_key }), ...pick(e, GROUPS[e.table]) };
+          const { id, origin, scope, scope_key, path } = e.row;
+          const key = e.table === 'items' ? { id, origin } : e.table === 'files' ? { path } : { scope, scope_key };
+          return { table: e.table, ...key, ...pick(e, GROUPS[e.table]) };
         }),
       );
       batch.forEach((e, i) => {
@@ -402,6 +424,7 @@ export class SyncEngine {
 
 /** 행이 적힐 파일. md로 쓸 수 없는 행(모르는 섹션 등)은 null이고, 파일에 없어도 삭제로 보지 않는다 */
 function fileOf(e: Entry): string | null {
+  if (e.table === 'files') return isWholeFile(e.row['path'] as string) ? (e.row['path'] as string) : null;
   const r = e.row as unknown as ItemData;
   if (e.table === 'items' && (!r.text || !(ITEM_SECTIONS as readonly string[]).includes(r.section))) return null;
   return scopePath(r.scope, r.scope_key);

@@ -4,7 +4,7 @@ import { startMinutes, type Item, type TimeStatus } from '@scheduler/core/pure';
 import type { GridWidget, HomeData, WidgetType } from '@shared/api';
 import { useStore } from '../store';
 import { dayInfo, weekHeadTone, WEEK, MONTH, MONTH_LONG, addDaysStr, addMonths, dayOrder, fmtMonth, fmtShortDate, fmtTime, monthDays, parseD, statusFor, todayStr, weekStartOf } from '../lib';
-import { Checkbox, ItemTree, justCompleted, useLingerRefresh } from '../components/ItemRow';
+import { Checkbox, ItemTree, justCompleted, useItemText, useLingerRefresh } from '../components/ItemRow';
 import { QuickAdd } from '../components/QuickAdd';
 import { Timeline } from '../components/Timeline';
 import { Clock } from '../components/Clock';
@@ -44,6 +44,7 @@ const fmtIn = (min: number) => (min < 60 ? `in ${min}m` : `in ${Math.floor(min /
  */
 function NowWidget({ home, now }: WidgetProps) {
   const edit = useStore((s) => s.edit);
+  const itemText = useItemText();
   const m = nowMinOf(now);
   const timed = [...by(home, 'soon'), ...by(home, 'upcoming')].filter((i) => i.time).sort((a, b) => (startMinutes(a) ?? 0) - (startMinutes(b) ?? 0));
   const next = timed[0] ?? by(home, 'open').find((i) => i.kind === 'task' && !i.done);
@@ -65,7 +66,7 @@ function NowWidget({ home, now }: WidgetProps) {
         </span>
       )}
       <button type="button" onClick={() => edit(next)} className="min-w-0 flex-1 text-left">
-        <div className="line-clamp-2 text-[20px] leading-snug font-semibold tracking-tight">{next.text}</div>
+        <div className="line-clamp-2 text-[20px] leading-snug font-semibold tracking-tight">{itemText(next.text)}</div>
         <div className="tabular mt-1 text-[12.5px] text-muted">
           {next.time ? (
             <>
@@ -272,17 +273,19 @@ function TodayListWidget({ home }: WidgetProps) {
 function TimelineWidget({ home, now, box }: WidgetProps) {
   const app = useStore((s) => s.app);
   const map = new Map(home.today.items.map((x) => [x.item.ref, x.status] as const));
-  return <Timeline items={home.today.items.map((x) => x.item)} statusOf={(i) => map.get(i.ref)} now={now} date={home.today.date} isToday dayStart={app?.dayStart ?? '08:00'} dayEnd={app?.dayEnd ?? '19:00'} hourHeight={40} maxHeight={Math.max(120, box.height)} />;
+  return <Timeline items={home.today.items.map((x) => x.item)} statusOf={(i) => map.get(i.ref)} now={now} date={home.today.date} isToday dayStart={app?.dayStart ?? '08:00'} dayEnd={app?.dayEnd ?? '19:00'} hourHeight={56} maxHeight={Math.max(120, box.height)} />;
 }
 
 function WeekWidget({ home }: WidgetProps) {
   const go = useStore((s) => s.go);
   const today = todayStr();
+  // 매일 나오는 루틴 항목은 세지 않는다 (달력과 같게)
+  const routineIds = new Set(useStore((s) => s.routines).map((r) => r.id));
   return (
     <div className="grid h-full grid-cols-7 gap-1.5">
       {home.week.map((d) => {
         const dd = parseD(d.date);
-        const open = d.items.filter((i) => i.kind === 'task' && !i.done).length;
+        const open = d.items.filter((i) => i.kind === 'task' && !i.done && !(i.origin && routineIds.has(i.origin))).length;
         const events = d.items.filter((i) => i.kind === 'event' || i.kind === 'allday').length;
         const info = dayInfo(d.date);
         const isToday = d.date === today;
@@ -481,7 +484,7 @@ export const WIDGETS: Record<WidgetType, { render: (p: WidgetProps) => ReactNode
   week: { render: (p) => <WeekWidget {...p} />, link: (go, h) => ({ label: 'Week', run: () => go('calendar', { calView: 'week', weekStart: weekStartOf(h.today.date) }) }) },
   month: { render: (p) => <MonthWidget {...p} /> },
   goals: { render: (p) => <GoalsWidget {...p} />, link: (go) => ({ label: 'Goals', run: () => go('goals') }) },
-  inbox: { render: (p) => <InboxWidget {...p} />, link: (go) => ({ label: 'Backlog', run: () => go('inbox') }) },
+  inbox: { render: (p) => <InboxWidget {...p} />, link: (go) => ({ label: 'Roadmap', run: () => go('roadmap') }) },
   clock: { render: (p) => <ClockWidget {...p} /> },
 };
 

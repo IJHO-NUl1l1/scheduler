@@ -1,10 +1,11 @@
 import { create } from 'zustand';
-import type { DayView, GoalProgress, Item, MonthSummary, YearView } from '@scheduler/core';
+import type { Category, DayView, GoalProgress, Item, MonthSummary, RoadmapView, RoutineView, YearView } from '@scheduler/core';
 import type { AppState, AuthState, ChatEvent, ChatMode, DashLayout, HomeData, OpResult, Ops, Prefs, SyncStatus, TurnUsage, UsageSummary, Weather } from '@shared/api';
+import { stripCategoryTags } from '@scheduler/core/pure';
 import { defaultLayout, migrate } from './widgets/layout';
 import { addDaysStr, addMonths, monthDays, todayStr, weekStartOf } from './lib';
 
-export type Tab = 'dashboard' | 'day' | 'calendar' | 'goals' | 'inbox';
+export type Tab = 'dashboard' | 'day' | 'calendar' | 'goals' | 'roadmap';
 export type CalendarView = 'month' | 'week';
 export type GoalsView = 'month' | 'year' | 'record';
 
@@ -55,6 +56,14 @@ interface Store {
   goalsMonthSummary: MonthSummary | null;
   yearView: YearView | null;
   inbox: Item[];
+  roadmap: RoadmapView | null;
+  /** 할 일 색 (모든 화면). 늘 불러온다 */
+  categories: Category[];
+  /** 오늘 루틴 (늘 불러온다: Roadmap·대시보드·오늘 Daily) */
+  routines: RoutineView[];
+  /** Roadmap 화면에서 보는 카테고리 (null = 전체) */
+  roadmapFilter: string | null;
+  setRoadmapFilter(tag: string | null): void;
   loading: boolean;
 
   /** 바깥(Claude 등)에서 바뀐 항목 ref → 강조 */
@@ -162,7 +171,7 @@ function cleanError(e: unknown): string {
 }
 
 /** 강조 비교용: 화면에 보이는 항목의 ref → 원문 */
-function snapshot(s: Pick<Store, 'home' | 'dayView' | 'calDays' | 'inbox' | 'goalsMonthSummary' | 'yearView'>): Map<string, string> {
+function snapshot(s: Pick<Store, 'home' | 'dayView' | 'calDays' | 'inbox' | 'roadmap' | 'goalsMonthSummary' | 'yearView'>): Map<string, string> {
   const m = new Map<string, string>();
   const add = (i: Item) => m.set(i.ref, i.raw);
   s.home?.today.items.forEach((x) => add(x.item));
@@ -170,6 +179,14 @@ function snapshot(s: Pick<Store, 'home' | 'dayView' | 'calDays' | 'inbox' | 'goa
   s.dayView?.items.forEach(add);
   s.calDays.forEach((d) => d.items.forEach(add));
   s.inbox.forEach(add);
+  s.roadmap?.sections.forEach((sec) => {
+    sec.items.forEach(add);
+    const walk = (h: RoadmapView['sections'][number]['headings'][number]) => {
+      h.items.forEach(add);
+      h.children.forEach(walk);
+    };
+    sec.headings.forEach(walk);
+  });
   s.goalsMonthSummary?.goals.goals.forEach(add);
   s.yearView?.goals.goals.forEach(add);
   return m;
@@ -196,6 +213,11 @@ export const useStore = create<Store>((set, get) => ({
   goalsMonthSummary: null,
   yearView: null,
   inbox: [],
+  roadmap: null,
+  categories: [],
+  routines: [],
+  roadmapFilter: null,
+  setRoadmapFilter: (tag) => set({ roadmapFilter: tag }),
   loading: false,
 
   highlight: new Set(),
@@ -264,7 +286,11 @@ export const useStore = create<Store>((set, get) => ({
     const before = external ? snapshot(s) : null;
     try {
       const patch: Partial<Store> = {};
-      const jobs: Promise<void>[] = [api().query('home').then((h) => void (patch.home = h))];
+      const jobs: Promise<void>[] = [
+        api().query('home').then((h) => void (patch.home = h)),
+        api().query('categories').then((c) => void (patch.categories = c)),
+        api().query('routines', todayStr()).then((r) => void (patch.routines = r)),
+      ];
       if (s.tab === 'day') jobs.push(api().query('day', s.day).then((d) => void (patch.dayView = d)));
       if (s.tab === 'calendar') {
         if (s.calView === 'month') {
@@ -280,7 +306,10 @@ export const useStore = create<Store>((set, get) => ({
         jobs.push(api().query('month', s.goalsMonth).then((m) => void (patch.goalsMonthSummary = m)));
         jobs.push(api().query('year', s.year).then((y) => void (patch.yearView = y)));
       }
-      if (s.tab === 'inbox') jobs.push(api().query('inbox').then((i) => void (patch.inbox = i)));
+      if (s.tab === 'roadmap') {
+        jobs.push(api().query('inbox').then((i) => void (patch.inbox = i)));
+        jobs.push(api().query('roadmap').then((r) => void (patch.roadmap = r)));
+      }
       await Promise.all(jobs);
 
       if (before && before.size) {
@@ -368,6 +397,8 @@ export const useStore = create<Store>((set, get) => ({
 
   toast(t) {
     const id = ++toastSeq;
+    // 알림 문구의 카테고리 #태그는 뺀다 (화면에서는 색으로 보여 주므로)
+    t = { ...t, message: stripCategoryTags(t.message, get().categories) };
     set((s) => ({ toasts: [...s.toasts.slice(-3), { ...t, id }] }));
     setTimeout(() => get().dismiss(id), t.kind === 'error' ? 7000 : 6000);
   },

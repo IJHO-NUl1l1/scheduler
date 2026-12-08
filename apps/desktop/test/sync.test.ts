@@ -131,6 +131,40 @@ it('오프라인에서 고친 것도 고친 시각 순서로 합친다', async (
   for (const pc of [a, b]) expect((await pc.all())[DAY]).toBe('- [x] B가 나중 🆔 aaa111');
 });
 
+it('로드맵 파일은 통째로 오가고, 나중에 고친 쪽이 이기고, 지우면 같이 지워진다', async () => {
+  const SEC = 'Roadmap/공부.md';
+  const EVERY = 'Roadmap/_everyday.md';
+  const a = await Pc.create({
+    [SEC]: '---\nkind: study\n---\n## Ethernaut #study\n- [ ] 01 Fallback 🆔 eth001\n',
+    [EVERY]: '- [ ] 물 2L ➕ 2026-12-01 🆔 rt0001\n',
+    'Roadmap/_categories.md': '- 공부 #study 🎨 #3b82f6\n',
+  });
+  const b = await Pc.create();
+  for (const f of [SEC, EVERY, 'Roadmap/_categories.md']) expect(await b.read(f)).toBe(await a.read(f));
+  // 로드맵 줄의 🆔은 Daily처럼 따로 행을 만들지 않는다
+  expect(await server()).toEqual([]);
+
+  // 둘 다 오프라인에서 고치면 나중에 고친 파일 전체가 남는다
+  a.online = false;
+  await a.put(SEC, '## A가 먼저\n', 20);
+  await a.sync();
+  await b.put(SEC, '## B가 나중\n', 10);
+  await b.sync();
+  a.online = true;
+  await a.sync();
+  await b.sync();
+  for (const pc of [a, b]) expect(await pc.read(SEC)).toBe('## B가 나중\n');
+
+  await rm(path.join(b.root, 'vault', EVERY));
+  await b.sync();
+  await a.sync();
+  expect(await a.vault.read(EVERY)).toBeNull();
+  await a.put('Roadmap/운동.md', '## 하체\n');
+  await a.sync();
+  await b.sync();
+  expect(await b.vault.listWholeFiles()).toEqual(['Roadmap/_categories.md', 'Roadmap/공부.md', 'Roadmap/운동.md'].sort());
+});
+
 it('앱이 꺼진 동안 고친 것을 켤 때 올린다', async () => {
   const a = await Pc.create({ [DAY]: day('- [ ] 하나 🆔 aaa111') });
   a.engine.stop();

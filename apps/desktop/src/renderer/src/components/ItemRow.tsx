@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import type { Item, TimeStatus } from '@scheduler/core/pure';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { categoryOf, splitReps, stripCategoryTags, type Category, type Item, type TimeStatus } from '@scheduler/core/pure';
 import { useStore } from '../store';
 import { addDaysStr, fmtShortDate, fmtTime, todayStr } from '../lib';
 import { Icon } from './ui';
@@ -38,6 +38,22 @@ export function useLingerRefresh(): void {
       clearTimeout(t);
     };
   }, []);
+}
+
+/** 색을 정하는 태그: 화면용 항목에 붙은 값(로드맵 상속) → 자기 첫 태그 */
+export function ownTag(item: Item): string | undefined {
+  return (item as Item & { tag?: string }).tag ?? item.tags[0]?.toLowerCase();
+}
+
+/** 화면에 보일 글: 카테고리 태그는 빼고, 반복 표기는 칩으로 */
+export function displayText(text: string, cats: readonly Category[]): { text: string; reps?: string } {
+  return splitReps(stripCategoryTags(text, cats));
+}
+
+/** 할 일 글을 직접 그리는 곳(타임라인·달력·위젯)용 */
+export function useItemText(): (text: string) => string {
+  const cats = useStore((s) => s.categories);
+  return (text) => stripCategoryTags(text, cats);
 }
 
 export function Checkbox({ item }: { item: Item }) {
@@ -80,11 +96,17 @@ export interface RowProps {
   sub?: boolean;
   /** 끌어서 같은 부모 아래 형제끼리 순서 바꾸기 (Daily 목록) */
   reorder?: boolean;
+  /** 색 태그 (부모에게 물려받은 것). 없으면 자기 태그 */
+  tag?: string;
 }
 
 /** 항목 한 줄. 클릭 = 편집, 체크박스 = 완료, 끌기 = 다른 날짜/시간으로 */
-export function ItemRow({ item, status, depth = 0, showWhere, showDue = true, actions = ['tomorrow', 'delete'], compact, extra, sub, reorder }: RowProps) {
+export function ItemRow({ item, status, depth = 0, showWhere, showDue = true, actions = ['tomorrow', 'delete'], compact, extra, sub, reorder, tag }: RowProps) {
   const { op, edit, editing } = useStore();
+  const cats = useStore((s) => s.categories);
+  const cat = categoryOf(ownTag(item) ?? tag, cats);
+  const shown = displayText(item.text, cats);
+  const roadmapItem = item.file.startsWith('Roadmap/');
   const flash = useStore((s) => s.highlight.has(item.ref));
   const today = todayStr();
   const done = (item.kind === 'task' && item.done) || status === 'ended';
@@ -113,9 +135,11 @@ export function ItemRow({ item, status, depth = 0, showWhere, showDue = true, ac
       onKeyDown={(e) => e.key === 'Enter' && edit(item)}
       className={`group flex cursor-pointer touch-none items-center gap-2.5 rounded-lg pr-1.5 transition-colors select-none ${lifted ? 'opacity-30 outline-1 outline-dashed outline-accent/60' : ''} ${compact ? 'py-1' : 'py-[7px]'} ${
         selected ? 'bg-hover' : status === 'ongoing' ? 'bg-accent-soft' : 'hover:bg-surface-2'
-      } ${flash ? 'flash' : ''}`}
-      style={{ paddingLeft: 8 + depth * 20, position: 'relative' }}
+      } ${flash ? 'flash' : ''} ${cat ? 'cat-row' : ''}`}
+      style={{ paddingLeft: 8 + depth * 20, position: 'relative', ...(cat ? ({ '--cat': cat.color } as CSSProperties) : {}) }}
+      title={cat ? cat.name : undefined}
     >
+      {cat && <span className={`cat-bar ${done ? 'opacity-40' : ''}`} aria-hidden />}
       {mark && <span className={`pointer-events-none absolute right-1 left-1 h-[2px] rounded-full bg-accent ${mark === 'before' ? '-top-px' : '-bottom-px'}`} />}
       {sub && (
         <span title="Subtask" className="-mr-1 shrink-0 text-faint">
@@ -128,10 +152,12 @@ export function ItemRow({ item, status, depth = 0, showWhere, showDue = true, ac
       {time && <span className={`tabular shrink-0 text-[12px] ${item.kind === 'task' ? 'text-muted' : 'text-event'} ${done ? 'opacity-40' : ''}`}>{time}</span>}
       <span className={`min-w-0 flex-1 truncate text-[13.5px] ${done ? 'text-faint line-through decoration-faint' : 'text-ink'}`}>
         {item.priority === 'highest' || item.priority === 'high' ? <span className="mr-1 font-bold text-warn">{item.priority === 'highest' ? '!!' : '!'}</span> : null}
-        {item.text}
+        {shown.text}
       </span>
+      {shown.reps && <span className={`reps-chip tabular shrink-0 ${done ? 'opacity-50' : ''}`}>{shown.reps}</span>}
       {extra}
-      {showWhere && <span className="shrink-0 text-[11px] text-faint">{item.fileDate ? fmtShortDate(item.fileDate, today) : 'Backlog'}</span>}
+      {roadmapItem && item.scheduled && !done && <span className="shrink-0 text-[11px] text-faint" title="Scheduled">{fmtShortDate(item.scheduled, today)}</span>}
+      {showWhere && <span className="shrink-0 text-[11px] text-faint">{item.fileDate ? fmtShortDate(item.fileDate, today) : roadmapItem ? 'Roadmap' : 'Inbox'}</span>}
       {showDue && item.due && <span className={`shrink-0 text-[11px] ${dueSoon ? 'text-warn' : 'text-faint'}`}>~{fmtShortDate(item.due, today)}</span>}
       {badge && <span className={`shrink-0 rounded px-1.5 py-px text-[10px] font-medium ${badge.cls}`}>{badge.label}</span>}
 
@@ -182,7 +208,8 @@ export function ItemTree({ items, statusOf, rowProps }: { items: Item[]; statusO
       else n.add(ref);
       return n;
     });
-  const render = (i: Item, depth: number, orphan = false): ReactNode => {
+  const render = (i: Item, depth: number, orphan = false, inherited?: string): ReactNode => {
+    const tag = ownTag(i) ?? inherited;
     const kids = children.get(key(i.file, i.line)) ?? [];
     const tasks = kids.filter((c) => c.kind === 'task');
     const closed = folded.has(i.ref);
@@ -203,9 +230,9 @@ export function ItemTree({ items, statusOf, rowProps }: { items: Item[]; statusO
     return (
       <div key={i.ref}>
         <div className={depth > 0 ? 'relative before:absolute before:top-1/2 before:-left-px before:h-px before:w-2.5 before:bg-faint/50' : ''}>
-          <ItemRow item={i} status={statusOf?.(i)} depth={0} sub={orphan} {...rowProps} extra={<>{chip}{rowProps?.extra}</>} />
+          <ItemRow item={i} status={statusOf?.(i)} depth={0} sub={orphan} {...rowProps} {...(tag ? { tag } : {})} extra={<>{chip}{rowProps?.extra}</>} />
         </div>
-        {kids.length > 0 && !closed && <div className="ml-[15px] border-l border-faint/50 pl-2.5">{kids.map((c) => render(c, depth + 1))}</div>}
+        {kids.length > 0 && !closed && <div className="ml-[15px] border-l border-faint/50 pl-2.5">{kids.map((c) => render(c, depth + 1, false, tag))}</div>}
       </div>
     );
   };

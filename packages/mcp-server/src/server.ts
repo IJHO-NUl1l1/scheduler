@@ -33,6 +33,23 @@ import {
   renderMonth,
   renderNow,
   renderToday,
+  renderRoadmap,
+  getRoadmap,
+  setCategories,
+  upsertCategory,
+  removeCategory,
+  addSection,
+  updateSection,
+  addHeading,
+  updateHeading,
+  addRoadmapItems,
+  tagItems,
+  addEveryday,
+  setRoutineDone,
+  removeRoutine,
+  pullFromRoadmap,
+  scheduleFromRoadmap,
+  type HeadingPatch,
 } from '@scheduler/core';
 import { FORMAT_GUIDE } from './guide.js';
 
@@ -367,7 +384,9 @@ export function createServer(vault: Vault, opts: ServerOptions = {}): McpServer 
       run(async () => {
         const found = await vault.findItem(r);
         if (!found) throw new VaultError(`항목을 찾지 못함: ${r}`);
-        await deleteTask(vault, r);
+        // 루틴(틀)이면 오늘의 미완료 루틴 항목도 함께 지운다
+        if (found.doc.type === 'everyday' && found.item.id) await removeRoutine(vault, found.item.id, today());
+        else await deleteTask(vault, r);
         return `삭제함: ${found.item.text}`;
       }),
   );
@@ -399,6 +418,255 @@ export function createServer(vault: Vault, opts: ServerOptions = {}): McpServer 
       run(async () => {
         const items = await setGoals(vault, period, goals);
         return renderList(`${period} 목표`, items, false);
+      }),
+  );
+
+  // ── 로드맵 · 카테고리 · 루틴 ─────────────────────────
+
+  const tag = z.string().min(1).describe('태그 (# 없이도 됨). 글자·숫자·_·- 만');
+  const sectionKind = z.enum(['study', 'workout', 'list']);
+  const clean = <T extends Record<string, unknown>>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
+  const headingFields = {
+    tags: z.array(tag).optional().describe('제목 태그 (색). 아래 항목이 물려받는다'),
+    target: z.string().regex(/^\d{4}-\d{2}(-\d{2})?$/).nullable().optional().describe('목표 시기 YYYY-MM, null이면 지움'),
+    source: z.string().nullable().optional().describe('출처 링크'),
+    cadence: z.string().nullable().optional().describe('자동 꺼내기 규칙. 예: "1/day 평일", "2/day 월수금", "1/day"(매일)'),
+    template: z.array(z.string().min(1)).nullable().optional().describe('꺼낼 때 같이 만들 하위 할 일. 예: ["문제 풀기", "velog 작성"]'),
+    goal: z.string().nullable().optional().describe('연결할 연·월 목표 ref'),
+  };
+  const view = async (section?: string) => renderRoadmap(await getRoadmap(vault), section ? { section, openOnly: true } : { openOnly: true });
+
+  server.registerTool(
+    'get_roadmap',
+    {
+      title: '로드맵 보기',
+      description: '로드맵 전체(카테고리·섹션·대제목/소제목·항목·Every Day 루틴). 완료한 항목은 개수만. 항목이 많으면 section으로 좁힌다.',
+      inputSchema: { section: z.string().optional().describe('이 섹션만') },
+      annotations: READ,
+    },
+    ({ section }) => run(() => view(section)),
+  );
+
+  server.registerTool(
+    'set_categories',
+    {
+      title: '카테고리 정하기',
+      description: '카테고리(태그·이름·색) 목록을 통째로 정한다. 목록에 없는 카테고리는 지워진다(할 일에 붙은 #태그는 남음). 색을 안 주면 기존 색 또는 기본 색. 하나만 바꿀 때는 edit_category.',
+      inputSchema: {
+        categories: z
+          .array(z.object({ name: z.string().min(1), tag, color: z.string().optional().describe('#rrggbb') }))
+          .min(1)
+          .max(20),
+      },
+      annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
+    },
+    ({ categories }) =>
+      run(async () => {
+        const cats = await setCategories(vault, categories.map((c) => clean(c)));
+        return `카테고리: ${cats.map((c) => `${c.name} #${c.tag} ${c.color}`).join(' · ')}`;
+      }),
+  );
+
+  server.registerTool(
+    'edit_category',
+    {
+      title: '카테고리 하나 추가·수정·삭제',
+      description: '태그로 카테고리 하나를 추가하거나 이름·색·태그를 바꾼다. remove=true면 지운다.',
+      inputSchema: {
+        tag,
+        name: z.string().optional(),
+        color: z.string().optional().describe('#rrggbb'),
+        renameTo: tag.optional().describe('태그 바꾸기 (할 일에 붙은 옛 태그는 그대로)'),
+        remove: z.boolean().optional(),
+      },
+      annotations: WRITE,
+    },
+    ({ remove, ...rest }) =>
+      run(async () => {
+        const cats = remove ? await removeCategory(vault, rest.tag) : await upsertCategory(vault, clean(rest));
+        return `카테고리: ${cats.map((c) => `${c.name} #${c.tag} ${c.color}`).join(' · ') || '없음'}`;
+      }),
+  );
+
+  server.registerTool(
+    'add_roadmap_section',
+    {
+      title: '로드맵 섹션 만들기',
+      description: '로드맵 섹션(파일 하나) 만들기. kind: study(대제목·소제목 나무), workout(종류별 묶음, 반복 3×15 표기), list(목록).',
+      inputSchema: {
+        name: z.string().min(1),
+        kind: sectionKind.optional(),
+        tags: z.array(tag).optional().describe('섹션 기본 태그'),
+        order: z.number().int().optional().describe('화면 순서 (작은 것 먼저)'),
+      },
+      annotations: WRITE,
+    },
+    (args) =>
+      run(async () => {
+        const s = await addSection(vault, clean(args));
+        return `섹션 만듦: ${s.name} (${s.kind})`;
+      }),
+  );
+
+  server.registerTool(
+    'update_roadmap_section',
+    {
+      title: '로드맵 섹션 수정',
+      description: '섹션의 kind·태그·순서·상태 수정. status: active(자동 꺼내기 동작) / paused / someday.',
+      inputSchema: {
+        name: z.string().min(1),
+        kind: sectionKind.optional(),
+        tags: z.array(tag).optional(),
+        order: z.number().int().optional(),
+        status: z.enum(['active', 'paused', 'someday']).optional(),
+      },
+      annotations: WRITE,
+    },
+    ({ name, ...patch }) =>
+      run(async () => {
+        const s = await updateSection(vault, name, clean(patch));
+        return `섹션 수정함: ${s.name} (${s.kind}${s.tags.length ? ` #${s.tags.join(' #')}` : ''}, ${s.status})`;
+      }),
+  );
+
+  server.registerTool(
+    'add_roadmap_heading',
+    {
+      title: '대제목·소제목 만들기',
+      description: '섹션에 대제목을 만든다. parent를 주면 그 대제목 아래 소제목. 항목만 넣을 거면 add_roadmap_items가 제목을 알아서 만든다.',
+      inputSchema: { section: z.string().min(1), name: z.string().min(1), parent: z.string().optional().describe('대제목 이름'), ...headingFields },
+      annotations: WRITE,
+    },
+    (args) =>
+      run(async () => {
+        await addHeading(vault, clean(args) as Parameters<typeof addHeading>[1]);
+        return `제목 만듦: ${args.section} > ${args.parent ? `${args.parent} > ` : ''}${args.name}`;
+      }),
+  );
+
+  server.registerTool(
+    'update_roadmap_heading',
+    {
+      title: '대제목·소제목 수정',
+      description: '제목의 이름·태그·목표 시기·보류·출처·꺼내기 규칙·하위 템플릿·목표 연결 수정. null이면 그 값을 지운다.',
+      inputSchema: {
+        section: z.string().min(1),
+        heading: z.string().min(1).describe('대제목 이름'),
+        subheading: z.string().optional().describe('소제목을 고칠 때 그 이름'),
+        name: z.string().optional().describe('새 이름'),
+        paused: z.boolean().optional(),
+        ...headingFields,
+      },
+      annotations: WRITE,
+    },
+    ({ section, heading, subheading, ...patch }) =>
+      run(async () => {
+        await updateHeading(vault, section, heading, subheading, clean(patch) as HeadingPatch);
+        return `제목 수정함: ${section} > ${heading}${subheading ? ` > ${subheading}` : ''}`;
+      }),
+  );
+
+  server.registerTool(
+    'add_roadmap_items',
+    {
+      title: '로드맵에 항목 넣기',
+      description:
+        '로드맵 섹션·대제목·소제목 아래에 항목을 한 번에 넣는다 (최대 200개). 섹션·제목이 없으면 만든다. ' +
+        '날짜는 정하지 않는다(나중에 schedule_from_roadmap). 운동 반복은 내용 끝에 "3×15", "30분"처럼.',
+      inputSchema: {
+        section: z.string().min(1),
+        heading: z.string().optional(),
+        subheading: z.string().optional(),
+        items: z.array(z.union([z.string().min(1), z.object({ text: z.string().min(1), children: z.array(z.string().min(1)).optional() })])).min(1).max(200),
+      },
+      annotations: WRITE,
+    },
+    (args) =>
+      run(async () => {
+        const made = await addRoadmapItems(vault, clean(args) as Parameters<typeof addRoadmapItems>[1]);
+        const where = [args.section, args.heading, args.subheading].filter(Boolean).join(' > ');
+        return `${where}에 ${made.length}개 넣음 (ref ${made[0]?.ref}${made.length > 1 ? ` ~ ${made[made.length - 1]?.ref}` : ''})`;
+      }),
+  );
+
+  server.registerTool(
+    'tag_items',
+    {
+      title: '태그 붙이기',
+      description: '할 일들에 #태그를 붙이거나(remove=true면 뗀다). 로드맵·Daily·Inbox 어디든. 제목 전체에 색을 줄 때는 update_roadmap_heading의 tags가 낫다.',
+      inputSchema: { refs: z.array(ref).min(1).max(200), tag, remove: z.boolean().optional() },
+      annotations: WRITE,
+    },
+    ({ refs, tag: t, remove }) =>
+      run(async () => {
+        const items = await tagItems(vault, refs, t, remove ?? false);
+        return `${remove ? '태그 뗌' : '태그 붙임'} #${t.replace(/^#/, '')}: ${items.length}개`;
+      }),
+  );
+
+  server.registerTool(
+    'add_everyday',
+    {
+      title: 'Every Day 루틴 추가',
+      description: '매일 할 일(루틴) 추가. 오늘부터 모든 날의 할 일로 나온다(조회 ref: routine:<ID>@<날짜>, 수정하면 그날 항목이 된다). 루틴 자체(ref)를 고치면 전체가 바뀐다. text에 "07:00 스쿼트 3×15"처럼 시간도 쓸 수 있다. fromRef를 주면 그 항목의 내용·태그를 복사. 루틴 삭제는 delete_task(ref) — 오늘의 미완료 항목도 함께 지워진다.',
+      inputSchema: { text: z.string().optional(), fromRef: ref.optional() },
+      annotations: WRITE,
+    },
+    (args) =>
+      run(async () => {
+        if (!args.text && !args.fromRef) throw new VaultError('text나 fromRef 중 하나가 필요');
+        const r = await addEveryday(vault, clean(args));
+        return `루틴 추가함: ${r.text} (ref: ${r.ref}, 오늘부터 모든 날에 나옴)`;
+      }),
+  );
+
+  server.registerTool(
+    'set_routine_done',
+    {
+      title: '루틴 완료',
+      description: '그날 루틴 항목 완료(done=false면 취소). ref는 루틴(틀)의 ref. date가 없으면 오늘. 그날 항목의 ref로 complete_task를 써도 같다.',
+      inputSchema: { ref, date: date.optional(), done: z.boolean().optional() },
+      annotations: { ...WRITE, idempotentHint: true },
+    },
+    ({ ref: r, date: d, done }) =>
+      run(async () => {
+        await setRoutineDone(vault, r, d ?? today(), done ?? true);
+        return `${done === false ? '루틴 완료 취소' : '루틴 완료'}: ${r} (${d ?? today()})`;
+      }),
+  );
+
+  server.registerTool(
+    'schedule_from_roadmap',
+    {
+      title: '로드맵에서 날짜에 배치',
+      description:
+        '로드맵 항목을 그날 할 일로 꺼낸다. ref를 주면 그 항목 하나를 date(없으면 오늘)에. ' +
+        'section(+heading/subheading)을 주면 아직 안 꺼낸 항목을 위에서부터 from부터 하루 perDay개씩, days 요일에만 배치한다 ' +
+        '(days가 없으면 제목의 꺼내기 규칙, 그것도 없으면 매일). 꺼낸 할 일에는 태그와 하위 템플릿이 붙고, 완료하면 원본도 완료된다.',
+      inputSchema: {
+        ref: ref.optional(),
+        date: date.optional(),
+        section: z.string().optional(),
+        heading: z.string().optional(),
+        subheading: z.string().optional(),
+        from: date.optional().describe('없으면 오늘'),
+        perDay: z.number().int().min(1).max(20).optional(),
+        days: z.string().optional().describe('매일 / 평일 / 주말 / 월수금 처럼 요일 글자'),
+        count: z.number().int().min(1).max(366).optional().describe('없으면 남은 것 전부'),
+      },
+      annotations: WRITE,
+    },
+    (args) =>
+      run(async () => {
+        if (args.ref) {
+          const t = await pullFromRoadmap(vault, args.ref, args.date ?? today());
+          return `꺼냄: ${renderItem(t, { showFile: true }).slice(2)}`;
+        }
+        if (!args.section) throw new VaultError('ref나 section 중 하나가 필요');
+        const { ref: _r, date: _d, ...rest } = args;
+        const out = await scheduleFromRoadmap(vault, clean({ ...rest, section: args.section, from: args.from ?? today() }) as Parameters<typeof scheduleFromRoadmap>[1]);
+        if (!out.length) return '배치할 항목 없음 (모두 완료했거나 이미 꺼냄)';
+        return `${out.length}개 배치함: ${out[0]?.fileDate} ~ ${out[out.length - 1]?.fileDate}\n${out.map((i) => `- ${i.fileDate} ${i.text}`).join('\n')}`;
       }),
   );
 

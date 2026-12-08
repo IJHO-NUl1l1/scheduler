@@ -34,6 +34,8 @@ export interface ParsedLine {
   doneDate?: string;
   recurrence?: string;
   id?: string;
+  /** 📌 꺼내 온 원본(로드맵·루틴) 항목의 ID */
+  origin?: string;
   tags: string[];
 }
 
@@ -51,6 +53,8 @@ export interface Item extends ParsedLine {
   ref: string;
   /** Daily 파일이면 그 날짜 */
   fileDate?: string;
+  /** Roadmap 파일이면 가장 가까운 위 제목(`##`·`###`) 줄 번호 */
+  headingLine?: number;
 }
 
-export type NoteType = 'daily' | 'monthly' | 'yearly' | 'inbox' | 'other';
+export type NoteType = 'daily' | 'monthly' | 'yearly' | 'inbox' | 'roadmap' | 'everyday' | 'categories' | 'other';

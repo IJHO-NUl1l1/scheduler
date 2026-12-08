@@ -10,7 +10,7 @@ import { Dashboard } from './pages/Dashboard';
 import { Day } from './pages/Day';
 import { Calendar } from './pages/Calendar';
 import { Goals } from './pages/Goals';
-import { Inbox } from './pages/Inbox';
+import { Roadmap } from './pages/Roadmap';
 import { useTheme } from './themes';
 
 export function App() {
@@ -59,6 +59,11 @@ export function App() {
   useEffect(() => {
     document.documentElement.dataset['font'] = fontId;
   }, [fontId]);
+  // 카테고리 색 진하기 (styles.css "카테고리 색")
+  const catTint = prefs?.catTint ?? 'light';
+  useEffect(() => {
+    document.documentElement.dataset['catTint'] = catTint;
+  }, [catTint]);
   const endIntro = useCallback(() => setIntro(false), []);
   // 인트로가 떠 있는 동안 뒤의 애니메이션을 멈춘다 (store.introOn, html[data-intro])
   useEffect(() => {
@@ -122,7 +127,7 @@ export function App() {
           {tab === 'day' && <Day />}
           {tab === 'calendar' && <Calendar />}
           {tab === 'goals' && <Goals />}
-          {tab === 'inbox' && <Inbox />}
+          {tab === 'roadmap' && <Roadmap />}
         </div>
         <Editor />
         {external && <div className="pointer-events-none absolute top-3 left-1/2 z-30 -translate-x-1/2 rounded-full bg-accent-soft px-3 py-1 text-[12px] text-accent">바깥에서 변경됨 · 바뀐 항목을 표시했어요</div>}

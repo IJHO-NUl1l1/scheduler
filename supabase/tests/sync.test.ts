@@ -167,6 +167,44 @@ describe('거절', () => {
   });
 });
 
+describe('files (통째 파일)', () => {
+  const file = (path: string, content: string, sec: number, device = PC1) => ({ table: 'files', path, content, clocks: { content: at(sec, device) } });
+
+  it('파일 전체를 나중에 고친 쪽이 갖고, 지우기·되살리기도 시각 순서', async () => {
+    expect((await push(A, [file('Roadmap/공부.md', '# 처음\n', 0)])).results).toEqual(['ok']);
+    await push(A, [file('Roadmap/공부.md', '# 나중\n', 5)]);
+    await push(A, [file('Roadmap/공부.md', '# 늦게 도착한 먼저\n', 3, PC2)], PC2);
+    const got = await pull(A);
+    expect(got.rows).toEqual([expect.objectContaining({ table: 'files', path: 'Roadmap/공부.md', content: '# 나중\n', deleted: false })]);
+    expect(got.rows[0]).not.toHaveProperty('user_id');
+
+    await push(A, [{ table: 'files', path: 'Roadmap/공부.md', deleted: true, clocks: { deleted: at(6) } }]);
+    expect((await pull(A, got.rev)).rows[0]).toMatchObject({ deleted: true, content: '# 나중\n' });
+    await push(A, [file('Roadmap/공부.md', '# 삭제 후 수정\n', 7, PC2)], PC2);
+    expect((await pull(A)).rows[0]).toMatchObject({ deleted: false, content: '# 삭제 후 수정\n' });
+  });
+
+  it('서버에 없는 파일의 삭제는 missing, Roadmap 밖 경로는 invalid', async () => {
+    const r = await push(A, [
+      { table: 'files', path: 'Roadmap/x.md', deleted: true, clocks: { deleted: at(1) } },
+      file('Daily/2026-12-03.md', 'x', 1),
+      file('Roadmap/../secret.md', 'x', 1),
+      file('Roadmap/a/b.md', 'x', 1),
+      file('Roadmap/_everyday.md', '- [ ] 물 🆔 abc123\n', 1),
+    ]);
+    expect(r.results).toEqual(['missing', 'invalid', 'invalid', 'invalid', 'ok']);
+  });
+
+  it('다른 사용자에게 안 보이고, 직접 쓸 수 없고, 탈퇴하면 지워진다', async () => {
+    await push(A, [file('Roadmap/a.md', 'A', 0)]);
+    await push(B, [file('Roadmap/a.md', 'B', 0)]);
+    expect((await pull(B)).rows.map((r) => r['content'])).toEqual(['B']);
+    await expect(as(A, `update files set content = 'x'`)).rejects.toThrow(/permission denied/);
+    await as(A, 'select delete_account()');
+    expect((await db.query<{ content: string }>('select content from files')).rows).toEqual([{ content: 'B' }]);
+  });
+});
+
 describe('권한', () => {
   it('다른 사용자의 행은 안 보이고, 같은 id를 써도 섞이지 않는다', async () => {
     await push(A, [newItem('aaa111')]);

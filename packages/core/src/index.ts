@@ -13,3 +13,6 @@ export * from './quickadd.js';
 export * from './holidays.js';
 export * from './sync/merge.js';
 export * from './sync/convert.js';
+export * from './roadmap-format.js';
+export * from './roadmap.js';
+export * from './routines.js';

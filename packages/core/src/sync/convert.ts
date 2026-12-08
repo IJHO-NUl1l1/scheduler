@@ -14,7 +14,7 @@ const SCOPE = { daily: 'day', monthly: 'month', yearly: 'year', inbox: 'inbox' }
 const KEY_FIELDS = ['date', 'month', 'year'];
 
 export function docScope(doc: ParsedDocument): { scope: Scope; scope_key: string } | null {
-  return doc.type === 'other' ? null : { scope: SCOPE[doc.type], scope_key: doc.key ?? '' };
+  return doc.type in SCOPE ? { scope: SCOPE[doc.type as keyof typeof SCOPE], scope_key: doc.key ?? '' } : null;
 }
 
 /** 행이 들어갈 파일. 서버 값으로 엉뚱한 경로를 만들지 않도록 형식이 다르면 null */
@@ -69,7 +69,8 @@ function parentOf(doc: ParsedDocument, item: Item): SyncedItem | null {
 }
 
 const lineData = (i: ParsedLine) => ({
-  text: i.text,
+  // 📌(원본 ID)는 서버에 칸이 없어서 본문 뒤에 붙여 보낸다. 받은 쪽은 줄을 다시 읽을 때 기호로 읽는다
+  text: i.origin ? `${i.text} 📌 ${i.origin}` : i.text,
   priority: i.priority ?? null,
   recurrence: i.recurrence ?? null,
   status: i.status ?? null,

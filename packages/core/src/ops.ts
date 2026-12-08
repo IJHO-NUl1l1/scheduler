@@ -5,6 +5,51 @@ import { formatLine, isValidTime, normalizeTime } from './parse/line.js';
 import { GOAL_SECTION, MEMO_SECTION, TASK_SECTION, itemBlock, parseDocument, type ParsedDocument } from './parse/document.js';
 import { appendToSection, joinLines, replaceLines, setFrontmatterField } from './write/edit.js';
 import { INBOX_FILE, Vault, VaultError, dailyPath, monthlyPath, yearlyPath } from './vault.js';
+import { EVERYDAY_PATH, isSkipped, routineTemplates } from './routines.js';
+import { toDateString } from './dates.js';
+
+/** 📌가 루틴(틀)을 가리키는지 */
+async function isRoutineOrigin(vault: Vault, origin: string | undefined): Promise<boolean> {
+  if (!origin) return false;
+  return routineTemplates(await vault.readDoc(EVERYDAY_PATH)).some((t) => t.id === origin);
+}
+
+/**
+ * 틀을 고친 뒤: 오늘 이후 Daily의 그 루틴 미완료 항목을 틀의 내용·시간으로 다시 맞춘다 (나중 수정이 이긴다).
+ * 가상 항목은 조회할 때 틀을 쓰므로 따로 할 일이 없다. 완료·건너뜀·지난 날 항목은 그대로.
+ */
+export async function propagateRoutine(vault: Vault, id: string, today = toDateString(new Date())): Promise<number> {
+  const t = routineTemplates(await vault.readDoc(EVERYDAY_PATH)).find((x) => x.id === id);
+  if (!t) return 0;
+  let n = 0;
+  for (const date of await vault.listDailyDates(today)) {
+    const doc = await vault.readDoc(dailyPath(date));
+    const hits = (doc?.items ?? []).filter((i) => i.origin === id && i.parentLine === undefined && i.kind === 'task' && !i.done && !isSkipped(i));
+    if (!hits.length) continue;
+    await vault.modify(dailyPath(date), (d) => {
+      let lines = d.lines;
+      let changed = false;
+      for (const it of d.items) {
+        if (it.origin !== id || it.parentLine !== undefined || it.kind !== 'task' || it.done || isSkipped(it)) continue;
+        const next: ParsedLine = { ...it, text: t.text, tags: [] };
+        if (t.time) next.time = { ...t.time };
+        else delete next.time;
+        const line = formatLine(next);
+        if (line === formatLine(it)) continue;
+        lines = replaceLines(lines, it.line, it.line + 1, [line]);
+        changed = true;
+        n++;
+      }
+      return changed ? lines : null;
+    });
+  }
+  return n;
+}
+
+/** 틀(Every Day 목록)의 줄을 고친 경우 그 루틴 전체에 반영 */
+async function afterTemplateEdit(vault: Vault, item: Item): Promise<void> {
+  if (item.file === EVERYDAY_PATH && item.id) await propagateRoutine(vault, item.id);
+}
 
 /**
  * 볼트를 수정하는 작업들. 앱과 MCP 서버가 공통으로 쓴다.
@@ -87,6 +132,18 @@ async function locate(vault: Vault, ref: string): Promise<{ doc: ParsedDocument;
 }
 
 /** 한 항목의 줄만 바꾸는 공통 경로. 🆔가 없으면 이때 붙인다 */
+export async function mutateItem(vault: Vault, ref: string, fn: (p: ParsedLine) => ParsedLine): Promise<Item> {
+  return mutateLine(vault, ref, fn);
+}
+
+/** 원본(📌) 항목 줄 고치기. 원본이 지워졌으면 아무것도 안 한다 */
+async function touchOrigin(vault: Vault, origin: string, fn: (p: ParsedLine) => ParsedLine | null): Promise<void> {
+  const found = await vault.findItem(origin);
+  // 루틴 틀(Every Day)은 그날 항목과 따로 논다: 완료·날짜를 옮기지 않는다
+  if (!found || found.doc.type !== 'roadmap') return;
+  await mutateLine(vault, origin, (p) => fn(p) ?? p);
+}
+
 async function mutateLine(vault: Vault, ref: string, fn: (p: ParsedLine) => ParsedLine): Promise<Item> {
   const { item: found } = await locate(vault, ref);
   const ids = found.id ? undefined : await vault.allIds();
@@ -167,7 +224,7 @@ export async function updateTask(vault: Vault, ref: string, patch: UpdateTaskPat
   checkDate(patch.due, 'due');
   checkDate(patch.scheduled, 'scheduled');
   const text = patch.text !== undefined ? cleanText(patch.text) : undefined;
-  return mutateLine(vault, ref, (p) => {
+  const item = await mutateLine(vault, ref, (p) => {
     if (text !== undefined) p.text = text;
     if (patch.due !== undefined) {
       if (patch.due) p.due = patch.due;
@@ -183,12 +240,14 @@ export async function updateTask(vault: Vault, ref: string, patch: UpdateTaskPat
     }
     return p;
   });
+  await afterTemplateEdit(vault, item);
+  return item;
 }
 
 /** 시간 할당·변경. start가 없으면 시간을 뺀다 (일정은 종일로 바뀜) */
 export async function setTaskTime(vault: Vault, ref: string, start?: string, end?: string): Promise<Item> {
   const t = checkTimes(start, end);
-  return mutateLine(vault, ref, (p) => {
+  const item = await mutateLine(vault, ref, (p) => {
     if (p.kind === 'note') fail('체크박스나 시간이 없는 글머리에는 시간을 넣을 수 없음');
     if (t.start) {
       p.time = t.end ? { start: t.start, end: t.end } : { start: t.start };
@@ -199,6 +258,8 @@ export async function setTaskTime(vault: Vault, ref: string, start?: string, end
     }
     return p;
   });
+  await afterTemplateEdit(vault, item);
+  return item;
 }
 
 /**
@@ -211,7 +272,40 @@ export async function completeTask(vault: Vault, ref: string, today: string, don
   checkDate(today, 'today');
   const item = await completeLine(vault, ref, today, done);
   if (item.id) await cascadeDone(vault, item.file, item.id, today, done);
+  if (item.id) await linkDone(vault, item.file, item.id, today);
   return item;
+}
+
+/**
+ * 꺼낸 할 일 ↔ 원본의 완료 상태 맞추기 (vault-format "꺼내기" 4번).
+ * - 꺼낸 쪽: 이번에 바뀐 블록(하위 포함)과 위 부모들 중 📌가 있는 할 일의 원본을 같은 상태로
+ * - 원본 쪽(로드맵에서 완료): ⏳ 날짜의 Daily에 있는 꺼낸 할 일을 같은 상태로
+ */
+async function linkDone(vault: Vault, file: string, id: string, today: string): Promise<void> {
+  const doc = await vault.readDoc(file);
+  const it = doc?.items.find((i) => i.id === id);
+  if (!doc || !it) return;
+  const [, end] = itemBlock(doc, it);
+  const affected = doc.items.filter((x) => x.line >= it.line && x.line < end);
+  for (let pl = it.parentLine; pl !== undefined; ) {
+    const parent = doc.items.find((x) => x.line === pl);
+    if (!parent) break;
+    affected.push(parent);
+    pl = parent.parentLine;
+  }
+  for (const x of affected) {
+    if (x.kind !== 'task' || !x.origin) continue;
+    const want = x.done;
+    await touchOrigin(vault, x.origin, (p) => (p.kind === 'task' && p.done !== want ? setDone(p, today, want) : null));
+  }
+  if (doc.type === 'roadmap' && it.scheduled && it.kind === 'task') {
+    const daily = await vault.readDoc(dailyPath(it.scheduled));
+    const copy = daily?.items.find((x) => x.origin === id && x.kind === 'task');
+    if (copy?.id && copy.done !== it.done) {
+      await completeLine(vault, copy.id, today, it.done);
+      await cascadeDone(vault, copy.file, copy.id, today, it.done);
+    }
+  }
 }
 
 function setDone(p: ParsedLine, today: string, done: boolean): ParsedLine {
@@ -293,8 +387,11 @@ export async function reorderTask(vault: Vault, ref: string, targetRef: string, 
 /** 하위 항목까지 블록째 다른 날짜(또는 Inbox)로 옮긴다 */
 export async function moveTask(vault: Vault, ref: string, toDate?: string): Promise<Item> {
   checkDate(toDate, 'toDate');
+  // 루틴 항목은 그날에 붙어 있다 (옮기면 원래 날에 가상 항목이 다시 생긴다)
+  const pre = await vault.findItem(ref);
+  if (pre?.item.fileDate && (await isRoutineOrigin(vault, pre.item.origin))) fail('루틴 항목은 다른 날로 옮길 수 없음');
   // 먼저 ID를 확정해서 옮긴 뒤에도 찾을 수 있게 한다
-  const withId = await mutateLine(vault, ref, (p) => p);
+  const withId = await mutateLine(vault, pre?.item.ref ?? ref, (p) => p);
   const id = withId.id ?? fail('ID 없음');
   const target = toDate ? dailyPath(toDate) : INBOX_FILE;
   if (target === withId.file && !withId.parentLine) return withId;
@@ -322,17 +419,43 @@ export async function moveTask(vault: Vault, ref: string, toDate?: string): Prom
       return replaceLines(doc.lines, bs, be, []);
     });
   }
+  if (withId.origin) {
+    await touchOrigin(vault, withId.origin, (p) => {
+      if (toDate) p.scheduled = toDate;
+      else delete p.scheduled;
+      return p;
+    });
+  }
   const doc = (await vault.readDoc(target)) ?? fail('파일이 사라짐');
   return findById(doc, id);
 }
 
 export async function deleteTask(vault: Vault, ref: string): Promise<void> {
   const { item: found } = await locate(vault, ref);
+  // 그날 루틴 항목을 지우면 그날만 건너뜀([-])으로 남긴다 (지우면 가상 항목이 다시 생긴다)
+  if (found.fileDate && (await isRoutineOrigin(vault, found.origin))) {
+    await mutateLine(vault, found.ref, (p) => {
+      p.status = '-';
+      p.done = true;
+      delete p.doneDate;
+      return p;
+    });
+    return;
+  }
   await vault.modify(found.file, (doc) => {
     const item = relocate(doc, found);
     const [s, e] = itemBlock(doc, item);
     return replaceLines(doc.lines, s, e, []);
   });
+  // 꺼낸 할 일을 지우면 원본의 ⏳를 뗀다 (다른 날로 다시 꺼낸 경우는 그대로)
+  if (found.origin && found.fileDate) {
+    const day = found.fileDate;
+    await touchOrigin(vault, found.origin, (p) => {
+      if (p.scheduled !== day) return null;
+      delete p.scheduled;
+      return p;
+    });
+  }
 }
 
 /**

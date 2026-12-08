@@ -1,5 +1,5 @@
 import type { FontId, ThemeId } from './themes';
-import type { AddEventInput, AddTaskInput, DayView, HomeView, Item, MonthSummary, UpdateTaskPatch, YearView } from '@scheduler/core';
+import type { AddEventInput, AddTaskInput, Category, CategoryInput, DayView, HeadingPatch, HomeView, Item, MonthSummary, RoadmapView, RoutineView, SectionInput, UpdateTaskPatch, YearView } from '@scheduler/core';
 
 /** main ↔ renderer 사이의 약속. preload가 window.planner로 노출한다. */
 
@@ -71,7 +71,13 @@ export interface Prefs {
   weatherCity: string;
   dayStart: string;
   dayEnd: string;
+  /** 로드맵 자동 꺼내기: 하루 최대 개수 (0 = 끔, 99 = 제한 없음) */
+  autoPullCap: number;
+  /** 할 일 줄의 카테고리 색: 막대만 / 옅게 / 진하게 */
+  catTint: CatTint;
 }
+
+export type CatTint = 'bar' | 'light' | 'strong';
 
 export interface Weather {
   place: string;
@@ -100,6 +106,9 @@ export interface Queries {
   month: [[month: string], MonthSummary];
   year: [[year: string], YearView];
   inbox: [[], Item[]];
+  roadmap: [[], RoadmapView];
+  categories: [[], Category[]];
+  routines: [[date: string], RoutineView[]];
 }
 
 /** 수정: 이름 → 인자. 결과는 모두 OpResult */
@@ -117,6 +126,20 @@ export interface Ops {
   reorder: [ref: string, targetRef: string, position: 'before' | 'after'];
   remove: [ref: string];
   headline: [date: string, text: string | null];
+
+  // 로드맵 (move는 로드맵 항목이면 '꺼내기'로 동작한다)
+  addRoadmapItem: [section: string, heading: string | null, subheading: string | null, text: string];
+  addSection: [input: SectionInput];
+  updateSection: [name: string, patch: Omit<Partial<SectionInput>, 'name'>];
+  renameSection: [name: string, to: string];
+  deleteSection: [name: string];
+  addHeading: [section: string, name: string, parent: string | null];
+  updateHeading: [section: string, heading: string, subheading: string | null, patch: HeadingPatch];
+  upsertCategory: [input: CategoryInput & { renameTo?: string }];
+  removeCategory: [tag: string];
+  /** 로드맵 항목(ref)을 복사하거나 text로 루틴 추가 */
+  addEveryday: [ref: string | null, text: string | null];
+  routineDone: [id: string, date: string, done: boolean];
 }
 
 export interface OpResult {

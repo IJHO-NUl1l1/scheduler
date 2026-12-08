@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { timeOfMinutes, type Item } from '@scheduler/core/pure';
 import { useStore } from './store';
 import { fmtShortDate, fmtTime, todayStr } from './lib';
+import { useItemText } from './components/ItemRow';
 
 /**
  * 항목 끌기 (목록 → 타임라인 / 다른 날짜).
@@ -13,6 +14,9 @@ import { fmtShortDate, fmtTime, todayStr } from './lib';
  *   data-drop="timeline" data-date data-from(분) data-hh(시간당 px) → 그 시각으로 시간 할당
  *   data-drop="reorder" data-ref data-group(파일#부모줄) data-date  → 같은 부모 아래 형제 앞/뒤로 순서 바꾸기 (Daily 목록).
  *                                                                   다른 날의 항목이면 그날로 옮겨서 그 자리에 놓는다
+ *   data-drop="everyday"                                        → Every Day 루틴으로 복사 (원본은 그대로)
+ *   data-drop="timeline" data-date="everyday"                    → 루틴 시간 정하기 (루틴이 아니면 루틴으로 복사한 뒤)
+ * 로드맵 항목을 날짜에 놓으면 main의 move가 '꺼내기'로 처리한다 (원본은 로드맵에 남음).
  */
 
 /** 순서 바꾸기 묶음: 같은 파일·같은 부모 아래 형제끼리만 */
@@ -21,7 +25,7 @@ export const reorderGroup = (i: Item) => `${i.file}#${i.parentLine ?? 'root'}`;
 const SNAP = 15;
 
 export interface DropTarget {
-  kind: 'date' | 'timeline' | 'reorder';
+  kind: 'date' | 'timeline' | 'reorder' | 'everyday';
   key: string;
   date: string;
   /** timeline일 때 놓일 시작 시각(분) */
@@ -50,6 +54,7 @@ function findTarget(x: number, y: number): DropTarget | null {
   if (!el) return null;
   const kind = el.dataset['drop'] as DropTarget['kind'];
   const date = el.dataset['date'] ?? '';
+  if (kind === 'everyday') return { kind, key: 'everyday', date: '' };
   if (kind === 'reorder') {
     const rect = el.getBoundingClientRect();
     const ref = el.dataset['ref'] ?? '';
@@ -79,6 +84,10 @@ function swallowNextClick() {
 
 async function drop(item: Item, t: DropTarget) {
   const { op } = useStore.getState();
+  if (t.kind === 'everyday') {
+    if (item.file !== 'Roadmap/_everyday.md') await op('addEveryday', item.ref, null);
+    return;
+  }
   if (t.kind === 'reorder') {
     if (!t.ref || t.ref === item.ref) return;
     if (t.group === reorderGroup(item)) {
@@ -96,7 +105,13 @@ async function drop(item: Item, t: DropTarget) {
     return;
   }
   let ref = item.ref;
-  if (t.date && t.date !== item.fileDate) {
+  if (t.date === EVERYDAY_DATE) {
+    if (item.file !== EVERYDAY) {
+      const r = await op('addEveryday', item.ref, null);
+      if (!r?.item) return;
+      ref = r.item.ref;
+    }
+  } else if (t.date && t.date !== item.fileDate) {
     const r = await op('move', ref, t.date);
     if (!r?.item) return;
     ref = r.item.ref;
@@ -105,6 +120,10 @@ async function drop(item: Item, t: DropTarget) {
   const len = item.time?.end ? Math.max(SNAP, toMin(item.time.end) - toMin(item.time.start)) : 60;
   await op('setTime', ref, timeOfMinutes(s), timeOfMinutes(Math.min(24 * 60, s + len)));
 }
+
+/** Every Day 시간표의 data-date (날짜 대신) */
+export const EVERYDAY_DATE = 'everyday';
+const EVERYDAY = 'Roadmap/_everyday.md';
 
 const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 
@@ -150,13 +169,16 @@ export function useItemDrag(item: Item) {
 /** 커서를 따라다니는 떠오른 항목 */
 export function DragLayer() {
   const { item, x, y, dx, dy, width, target } = useDrag();
+  const itemText = useItemText();
   if (!item) return null;
   const today = todayStr();
   const hint = target && (target.kind !== 'reorder' || (target.date && target.date !== item.fileDate))
-    ? target.kind === 'reorder'
+    ? target.kind === 'everyday'
+      ? 'Every Day'
+      : target.kind === 'reorder'
       ? fmtShortDate(target.date, today)
       : target.kind === 'timeline'
-      ? `${target.date !== item.fileDate ? `${fmtShortDate(target.date, today)} ` : ''}${timeOfMinutes(target.minute ?? 0)}`
+      ? `${target.date === EVERYDAY_DATE ? 'Every Day ' : target.date !== item.fileDate ? `${fmtShortDate(target.date, today)} ` : ''}${timeOfMinutes(target.minute ?? 0)}`
       : fmtShortDate(target.date, today)
     : null;
   return (
@@ -167,7 +189,7 @@ export function DragLayer() {
       >
         <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${item.kind === 'task' ? 'bg-accent' : 'bg-event'}`} />
         {item.time && <span className="tabular shrink-0 text-[12px] text-muted">{fmtTime(item)}</span>}
-        <span className="truncate">{item.text}</span>
+        <span className="truncate">{itemText(item.text)}</span>
       </div>
       {hint && (
         <div className="tabular absolute rounded-md bg-accent px-2 py-0.5 text-[11.5px] font-semibold text-on-accent shadow-lg" style={{ left: x + 14, top: y + 18 }}>

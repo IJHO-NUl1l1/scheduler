@@ -37,6 +37,16 @@ export interface NoteData {
   frontmatter_extra: Record<string, unknown> | null;
 }
 
+/** files 행. 파일 하나를 통째로 (로드맵처럼 줄 단위로 나누지 않는 파일) */
+export interface FileData {
+  /** 볼트 안 경로 (Roadmap/….md) */
+  path: string;
+  content: string;
+}
+
+/** 통째로 동기화하는 파일인지. 서버 표의 check와 같은 규칙 */
+export const isWholeFile = (path: string): boolean => /^Roadmap\/[^/\\.][^/\\]{0,199}\.md$/.test(path);
+
 /** 묶음 이름 → 마지막으로 고친 시각(HLC) */
 export type Clocks = Record<string, string>;
 export type Synced<T> = T & { clocks: Clocks; deleted: boolean };
@@ -51,6 +61,12 @@ export const ITEM_GROUPS = {
   dates: ['due', 'scheduled', 'start_date', 'created_on'],
   time: ['kind', 'time_start', 'time_end'],
   place: ['scope', 'scope_key', 'section', 'parent_id', 'sort_key'],
+  deleted: ['deleted'],
+} as const satisfies Groups;
+
+/** 파일 전체가 한 묶음: 나중에 고친 쪽이 파일 전체를 가진다 */
+export const FILE_GROUPS = {
+  content: ['content'],
   deleted: ['deleted'],
 } as const satisfies Groups;
 

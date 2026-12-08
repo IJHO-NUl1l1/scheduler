@@ -49,8 +49,14 @@ export function Editor() {
 
   if (!item) return null;
   const today = todayStr();
-  const isGoal = item.section === '목표';
-  const where = item.fileDate ?? null;
+  const isGoal = item.section === '목표' && /^(Monthly|Yearly)\//.test(item.file);
+  // 로드맵 항목: 날짜를 정하면 그날로 꺼낸다(원본은 남음). 루틴: 날짜 없음
+  const roadmapItem = item.file.startsWith('Roadmap/') && item.file !== 'Roadmap/_everyday.md';
+  const routine = item.file === 'Roadmap/_everyday.md';
+  // 그날 루틴 항목(가상 포함): 날짜에 붙어 있어서 옮길 수 없다
+  const routineIds = useStore((s) => s.routines);
+  const routineInstance = !!item.origin && routineIds.some((r) => r.id === item.origin);
+  const where = roadmapItem ? (item.scheduled ?? null) : (item.fileDate ?? null);
   const ref = item.ref;
 
   const saveText = () => {
@@ -126,8 +132,8 @@ export function Editor() {
           </Field>
         )}
 
-        {!isGoal && (
-          <Field label="Date">
+        {!isGoal && !routine && !routineInstance && (
+          <Field label={roadmapItem ? 'Schedule' : 'Date'}>
             <div className="flex flex-wrap items-center gap-1.5">
               <input
                 type="date"
@@ -137,12 +143,12 @@ export function Editor() {
               />
               <Pill active={where === today} onClick={() => void op('move', ref, today)}>Today</Pill>
               <Pill active={where === addDaysStr(today, 1)} onClick={() => void op('move', ref, addDaysStr(today, 1))}>Tomorrow</Pill>
-              <Pill active={where === null && item.file === 'Inbox.md'} onClick={() => void op('move', ref, null)}>Backlog</Pill>
+              {!roadmapItem && <Pill active={where === null && item.file === 'Inbox.md'} onClick={() => void op('move', ref, null)}>Inbox</Pill>}
             </div>
           </Field>
         )}
 
-        {!isGoal && item.kind !== 'allday' && (
+        {!isGoal && !roadmapItem && item.kind !== 'allday' && (
           <Field label="Time">
             <div className="flex items-center gap-1.5">
               <TimeField

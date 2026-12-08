@@ -21,6 +21,25 @@ import {
   toDateString,
   updateTask,
   VaultError,
+  getRoadmap,
+  getRoutines,
+  readCategories,
+  addRoadmapItems,
+  addSection,
+  updateSection,
+  renameSection,
+  deleteSection,
+  addHeading,
+  updateHeading,
+  upsertCategory,
+  removeCategory,
+  addEveryday,
+  setRoutineDone,
+  removeRoutine,
+  routineIds,
+  pullFromRoadmap,
+  sectionName,
+  CATEGORIES_FILE,
   type Item,
   type Vault,
 } from '@scheduler/core';
@@ -42,6 +61,8 @@ function dayLabel(date: string | null | undefined): string {
 function whereLabel(i: Item): string {
   if (i.fileDate) return dayLabel(i.fileDate);
   if (i.file === 'Inbox.md') return '인박스';
+  if (i.file === 'Roadmap/_everyday.md') return 'Every Day';
+  if (i.file.startsWith('Roadmap/')) return `로드맵 ${sectionName(i.file)}`;
   const m = /^Monthly\/(\d{4})-(\d{2})/.exec(i.file);
   if (m) return `${Number(m[2])}월 목표`;
   const y = /^Yearly\/(\d{4})/.exec(i.file);
@@ -78,6 +99,9 @@ export function makeQueries(getVault: () => Vault | null) {
     month: (month) => getMonthSummary(v(), month),
     year: (year) => getYear(v(), year),
     inbox: () => getInbox(v()),
+    roadmap: () => getRoadmap(v()),
+    categories: async () => readCategories(await v().readDoc(CATEGORIES_FILE)),
+    routines: (date) => getRoutines(v(), date),
   };
   return q;
 }
@@ -131,12 +155,30 @@ export function makeOps(planner: PlannerService) {
       return { message: `${name}(으)로 바꿈 · ${r.value.text}`, item: r.value, ...(r.undoId ? { undoId: r.undoId } : {}) };
     },
     complete: async (ref, done) => {
-      const r = await planner.run((vault) => completeTask(vault, ref, today(), done));
+      const r = await planner.run(async (vault) => {
+        // 루틴 목록 줄은 체크하지 않고 그날 기록(Daily ## 루틴)으로 남긴다
+        const found = await vault.findItem(ref);
+        if (found?.doc.type === 'everyday' && found.item.id) {
+          await setRoutineDone(vault, found.item.id, today(), done);
+          return found.item;
+        }
+        return completeTask(vault, ref, today(), done);
+      });
       return { message: `${done ? '완료' : '완료 취소'} · ${r.value.text}`, item: r.value, ...(r.undoId ? { undoId: r.undoId } : {}) };
     },
     move: async (ref, toDate) => {
-      const r = await planner.run((vault) => moveTask(vault, ref, toDate ?? undefined));
-      return { message: `${dayLabel(toDate)}(으)로 옮김 · ${r.value.text}`, item: r.value, ...(r.undoId ? { undoId: r.undoId } : {}) };
+      // 로드맵 항목은 옮기지 않고 그날 할 일로 꺼낸다 (원본은 로드맵에 남고 ⏳ 날짜가 붙는다)
+      const r = await planner.run(async (vault) => {
+        const found = await vault.findItem(ref);
+        if (found?.doc.type === 'roadmap') {
+          if (!toDate) throw new VaultError('로드맵 항목은 이미 날짜가 없음');
+          return { item: await pullFromRoadmap(vault, ref, toDate), pulled: true };
+        }
+        if (found?.doc.type === 'everyday') throw new VaultError('루틴은 매일 나타나서 날짜로 옮길 수 없음');
+        return { item: await moveTask(vault, ref, toDate ?? undefined), pulled: false };
+      });
+      const verb = r.value.pulled ? '꺼냄' : '옮김';
+      return { message: `${dayLabel(toDate)}(으)로 ${verb} · ${r.value.item.text}`, item: r.value.item, ...(r.undoId ? { undoId: r.undoId } : {}) };
     },
     reorder: async (ref, targetRef, position) => {
       const r = await planner.run((vault) => reorderTask(vault, ref, targetRef, position));
@@ -146,14 +188,71 @@ export function makeOps(planner: PlannerService) {
       const r = await planner.run(async (vault) => {
         const found = await vault.findItem(ref);
         if (!found) throw new VaultError('항목을 찾지 못함');
-        await deleteTask(vault, ref);
-        return found.item;
+        // 루틴(틀)을 지우면 오늘 이후의 미완료 루틴 항목도 함께. 그날 루틴 항목을 지우면 그날만 건너뜀
+        if (found.doc.type === 'everyday' && found.item.id) {
+          await removeRoutine(vault, found.item.id, today());
+          return { item: found.item, kind: 'routine' as const };
+        }
+        const skip = !!found.item.fileDate && !!found.item.origin && (await routineIds(vault)).has(found.item.origin);
+        await deleteTask(vault, found.item.ref);
+        return { item: found.item, kind: skip ? ('skip' as const) : ('item' as const) };
       });
-      return { message: `삭제함 · ${r.value.text}`, ...(r.undoId ? { undoId: r.undoId } : {}) };
+      const { item, kind } = r.value;
+      const msg = kind === 'skip' ? `${dayLabel(item.fileDate)}만 뺌 · ${item.text}` : kind === 'routine' ? `루틴 삭제 · ${item.text}` : `삭제함 · ${item.text}`;
+      return { message: msg, ...(r.undoId ? { undoId: r.undoId } : {}) };
     },
     headline: async (date, text) => {
       const r = await planner.run((vault) => setHeadline(vault, date, text));
       return { message: text ? `${dayLabel(date)} 헤드라인 · ${text}` : `${dayLabel(date)} 헤드라인 지움`, ...(r.undoId ? { undoId: r.undoId } : {}) };
+    },
+    addRoadmapItem: async (section, heading, subheading, text) => {
+      const r = await planner.run((vault) => {
+        const input: Parameters<typeof addRoadmapItems>[1] = { section, items: [text] };
+        if (heading) input.heading = heading;
+        if (heading && subheading) input.subheading = subheading;
+        return addRoadmapItems(vault, input);
+      });
+      return { message: `로드맵에 추가 · ${text}`, ...(r.value[0] ? { item: r.value[0] } : {}), ...(r.undoId ? { undoId: r.undoId } : {}) };
+    },
+    addSection: async (input) => {
+      const r = await planner.run((vault) => addSection(vault, input));
+      return { message: `섹션 추가 · ${r.value.name}`, ...(r.undoId ? { undoId: r.undoId } : {}) };
+    },
+    updateSection: async (name, patch) => {
+      const r = await planner.run((vault) => updateSection(vault, name, patch));
+      return { message: `섹션 수정 · ${r.value.name}`, ...(r.undoId ? { undoId: r.undoId } : {}) };
+    },
+    renameSection: async (name, to) => {
+      const r = await planner.run((vault) => renameSection(vault, name, to));
+      return { message: `섹션 이름 바꿈 · ${r.value.name}`, ...(r.undoId ? { undoId: r.undoId } : {}) };
+    },
+    deleteSection: async (name) => {
+      const r = await planner.run((vault) => deleteSection(vault, name));
+      return { message: `섹션 삭제 · ${name}`, ...(r.undoId ? { undoId: r.undoId } : {}) };
+    },
+    addHeading: async (section, name, parent) => {
+      const r = await planner.run((vault) => addHeading(vault, { section, name, ...(parent ? { parent } : {}) }));
+      return { message: `제목 추가 · ${name}`, ...(r.undoId ? { undoId: r.undoId } : {}) };
+    },
+    updateHeading: async (section, heading, subheading, patch) => {
+      const r = await planner.run((vault) => updateHeading(vault, section, heading, subheading ?? undefined, patch));
+      return { message: `제목 수정 · ${patch.name ?? subheading ?? heading}`, ...(r.undoId ? { undoId: r.undoId } : {}) };
+    },
+    upsertCategory: async (input) => {
+      const r = await planner.run((vault) => upsertCategory(vault, input));
+      return { message: `카테고리 저장 · #${input.renameTo ?? input.tag}`, ...(r.undoId ? { undoId: r.undoId } : {}) };
+    },
+    removeCategory: async (tag) => {
+      const r = await planner.run((vault) => removeCategory(vault, tag));
+      return { message: `카테고리 삭제 · #${tag}`, ...(r.undoId ? { undoId: r.undoId } : {}) };
+    },
+    addEveryday: async (ref, text) => {
+      const r = await planner.run((vault) => addEveryday(vault, ref ? { fromRef: ref } : { text: text ?? '' }));
+      return { message: `Every Day에 추가 · ${r.value.text}`, item: r.value, ...(r.undoId ? { undoId: r.undoId } : {}) };
+    },
+    routineDone: async (id, date, done) => {
+      const r = await planner.run((vault) => setRoutineDone(vault, id, date, done));
+      return { message: done ? '루틴 완료' : '루틴 완료 취소', ...(r.undoId ? { undoId: r.undoId } : {}) };
     },
   };
   return ops;

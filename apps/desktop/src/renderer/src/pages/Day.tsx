@@ -3,14 +3,15 @@ import { useStore } from '../store';
 import { dayInfo, addDaysStr, fmtLongDate, statusFor, todayStr, useNow, fmtShortDate } from '../lib';
 import { PageBody, PageHeader } from '../components/Shell';
 import { QuickAdd } from '../components/QuickAdd';
-import { ItemTree, justCompleted, useLingerRefresh } from '../components/ItemRow';
+import { ItemTree, justCompleted, useItemText, useLingerRefresh } from '../components/ItemRow';
 import { Timeline } from '../components/Timeline';
 import { useDrag } from '../drag';
 import { Card, Empty, Pager, SectionTitle } from '../components/ui';
 
 export function Day() {
-  const { day, dayView, home, go, op, app, hideDone, setHideDone, edit } = useStore();
+  const { day, dayView, home, go, op, app, hideDone, setHideDone, edit, routines } = useStore();
   useLingerRefresh();
+  const itemText = useItemText();
   const now = useNow();
   const today = todayStr();
   const isToday = day === today;
@@ -19,9 +20,19 @@ export function Day() {
 
   const items = dayView?.date === day ? dayView.items.filter((i) => i.kind !== 'note') : [];
   // 목록은 할 일만, 파일 순서 그대로: 끌어서 바꾼 순서를 따르고 완료해도 자리를 지킨다 (일정은 타임라인에)
-  const tasks = items.filter((i) => i.kind === 'task').sort((a, b) => a.line - b.line);
+  const allTasks = items.filter((i) => i.kind === 'task').sort((a, b) => a.line - b.line);
+  // Every Day 루틴에서 생긴 그날 항목(📌가 루틴)은 따로 묶어 보여 준다. 실제로는 그날의 보통 할 일이다
+  const routineIdSet = new Set(routines.map((r) => r.id));
+  const isRoutine = (i: (typeof items)[number]) => !!i.origin && routineIdSet.has(i.origin);
+  // Every Day 순서(틀 순서)대로
+  const routineOrder = new Map(routines.map((r, n) => [r.id, n]));
+  const routineTasks = allTasks.filter(isRoutine).sort((a, b) => (routineOrder.get(a.origin!) ?? 0) - (routineOrder.get(b.origin!) ?? 0));
+  const tasks = allTasks.filter((i) => !isRoutine(i));
   const alldays = items.filter((i) => i.kind === 'allday');
-  const shown = hideDone ? tasks.filter((i) => !i.done || justCompleted(i.ref)) : tasks;
+  const keep = (i: (typeof items)[number]) => !hideDone || !i.done || justCompleted(i.ref);
+  const shown = tasks.filter(keep);
+  const routineShown = routineTasks.filter(keep);
+  const routineDone = routineTasks.filter((i) => i.done).length;
   const statusOf = (i: (typeof items)[number]) => statusFor(i, day, now);
   const doneCount = tasks.filter((i) => i.done).length;
   const taskCount = tasks.length;
@@ -77,12 +88,27 @@ export function Day() {
                 </button>
               }
             >
+              {routineTasks.length > 0 && (
+                <div className="mb-2 border-b border-line pb-2">
+                  <div className="mb-0.5 flex items-center gap-2 px-2 text-[11px] font-medium text-faint">
+                    Every Day
+                    <span className="tabular font-normal">
+                      {routineDone}/{routineTasks.length}
+                    </span>
+                  </div>
+                  {routineShown.length ? (
+                    <ItemTree items={routineShown} statusOf={isToday ? statusOf : (i) => statusFor(i, day, now)} rowProps={{ actions: ['delete'], compact: true }} />
+                  ) : (
+                    <p className="px-2 py-1 text-[12px] text-faint">모두 했어요.</p>
+                  )}
+                </div>
+              )}
               {alldays.length > 0 && (
                 <div className="mb-2 flex flex-wrap gap-1.5">
                   {alldays.map((e) => (
                     <button key={e.ref} type="button" onClick={() => edit(e)} className="flex items-center gap-1.5 rounded-md border border-line/70 px-2 py-0.5 text-[12px] text-muted hover:text-ink" title="All-day event">
                       <span className="h-1.5 w-1.5 rounded-full bg-event" />
-                      {e.text}
+                      {itemText(e.text)}
                     </button>
                   ))}
                 </div>

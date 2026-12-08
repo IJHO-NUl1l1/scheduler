@@ -5,6 +5,7 @@ import type { Item } from '@scheduler/core/pure';
 import { WEEK, dayInfo, dayOrder, parseD, MONTH_LONG, WEEK_LONG } from '../lib';
 import { useTheme } from '../themes';
 import { RollNumber } from './Motion';
+import { useItemText } from './ItemRow';
 
 /** 날짜 미리보기 카드를 띄울 위치 (기준 칸의 화면 좌표) */
 export interface PeekAnchor {
@@ -96,6 +97,7 @@ export function DayPeek({ anchor, view, today }: { anchor: PeekAnchor; view: Day
 
 function PeekRow({ item, overdue }: { item: Item; overdue: boolean }) {
   const Check = useTheme().TaskCheck;
+  const itemText = useItemText();
   const time = item.kind === 'allday' ? 'All day' : (item.time?.start ?? '');
   const isTask = item.kind === 'task';
   return (
@@ -107,7 +109,7 @@ function PeekRow({ item, overdue }: { item: Item; overdue: boolean }) {
           <span className="h-full w-[3px] rounded-full bg-event" />
         </span>
       )}
-      <span className={`min-w-0 flex-1 truncate ${item.done ? 'text-faint line-through' : overdue ? 'text-warn' : 'text-ink'}`}>{item.text}</span>
+      <span className={`min-w-0 flex-1 truncate ${item.done ? 'text-faint line-through' : overdue ? 'text-warn' : 'text-ink'}`}>{itemText(item.text)}</span>
       {time && <span className="tabular shrink-0 text-[11px] text-faint">{time}</span>}
     </li>
   );

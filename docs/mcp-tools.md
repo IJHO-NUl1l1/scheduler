@@ -44,6 +44,27 @@
 | `set_headline` | `date`, `text` | Daily headline 설정 |
 | `set_goals` | `period`(`YYYY` 또는 `YYYY-MM`), `goals[]` | 연/월 목표 교체 |
 
+## 로드맵 · 카테고리 · 루틴 도구
+
+형식은 vault-format.md "카테고리"·"Roadmap"·"Every Day". 로드맵 항목도 ref로 `update_task`·`complete_task`·`delete_task`를 쓸 수 있다.
+
+| 도구 | 입력 | 동작 |
+|---|---|---|
+| `get_roadmap` | `section?` | 카테고리, 섹션 > 대제목 > 소제목 > 항목(ref), 루틴. 완료 항목은 개수만 |
+| `set_categories` | `categories[]`(`name`, `tag`, `color?`) | 카테고리 목록 교체. 색 없으면 기존 색 또는 기본 색 |
+| `edit_category` | `tag`, `name?`, `color?`, `renameTo?`, `remove?` | 카테고리 하나 추가·수정·삭제 |
+| `add_roadmap_section` | `name`, `kind?`, `tags?`, `order?` | 섹션 파일 만들기 |
+| `update_roadmap_section` | `name`, `kind?`, `tags?`, `order?`, `status?` | 섹션 설정 수정 |
+| `add_roadmap_heading` | `section`, `name`, `parent?`, 제목 설정 | 대제목(parent 있으면 소제목) 만들기 |
+| `update_roadmap_heading` | `section`, `heading`, `subheading?`, `name?`, `paused?`, 제목 설정 | 제목 수정. 설정: `tags`, `target`, `source`, `cadence`, `template`, `goal` (null이면 지움) |
+| `add_roadmap_items` | `section`, `heading?`, `subheading?`, `items[]`(문자열 또는 `text`+`children`) | 한 번에 최대 200개. 섹션·제목이 없으면 만든다 |
+| `tag_items` | `refs[]`, `tag`, `remove?` | #태그 붙이기·떼기 |
+| `add_everyday` | `text?` 또는 `fromRef?` | 루틴 추가 (삭제는 `delete_task`) |
+| `set_routine_done` | `ref`, `date?`, `done?` | 그날 루틴 완료/취소 |
+| `schedule_from_roadmap` | `ref`+`date?` 또는 `section`+`heading?`+`subheading?`+`from?`+`perDay?`+`days?`+`count?` | 항목 하나 꺼내기, 또는 안 꺼낸 항목을 요일 규칙대로 차례로 배치 |
+
+앱 채팅은 MCP 리소스를 못 읽는다(내장 도구 꺼짐). 로드맵 규칙은 `claude.ts` 시스템 프롬프트에도 고정 문장으로 둔다.
+
 ## 계획 도구 (2단계 후반에 결정)
 
 | 도구 | 동작 |

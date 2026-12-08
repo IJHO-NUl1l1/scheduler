@@ -24,7 +24,7 @@ export const PRIORITY_TO_EMOJI: Record<Priority, string> = {
 };
 
 /** Tasks 기호 중 이 앱이 아는 것. 반복 규칙의 끝을 찾을 때도 쓴다 */
-const SIGNIFIERS = ['📅', '⏳', '🛫', '➕', '✅', '❌', '🆔', '⛔', '🔁', '🔺', '⏫', '🔼', '🔽', '⏬'];
+const SIGNIFIERS = ['📅', '⏳', '🛫', '➕', '✅', '❌', '🆔', '📌', '⛔', '🔁', '🔺', '⏫', '🔼', '🔽', '⏬'];
 const SIGNIFIER_CLASS = SIGNIFIERS.join('|');
 
 const DATE_FIELDS = [
@@ -110,6 +110,8 @@ export function parseLine(line: string): ParsedLine | null {
   }
   [s, v] = takeField(s, '🆔', '([A-Za-z0-9_-]+)');
   if (v) result.id = v;
+  [s, v] = takeField(s, '📌', '([A-Za-z0-9_-]+)');
+  if (v) result.origin = v;
   [s, v] = takeField(s, '🔁', `([^\\n]*?)(?=\\s*(?:${SIGNIFIER_CLASS})|\\s*$)`);
   if (v) result.recurrence = v.trim();
   for (const [emoji, p] of Object.entries(PRIORITY_EMOJI)) {
@@ -130,7 +132,7 @@ function formatTime(t: TimeRange): string {
 }
 
 /**
- * 항목을 한 줄로 쓴다. 기호 순서: 본문 → 우선순위 → 🔁 → ➕ → 🛫 → ⏳ → 📅 → 🆔 → ✅
+ * 항목을 한 줄로 쓴다. 기호 순서: 본문 → 우선순위 → 🔁 → ➕ → 🛫 → ⏳ → 📅 → 📌 → 🆔 → ✅
  */
 export function formatLine(item: ParsedLine): string {
   const parts: string[] = [];
@@ -150,6 +152,7 @@ export function formatLine(item: ParsedLine): string {
   if (item.startDate) parts.push(`🛫 ${item.startDate}`);
   if (item.scheduled) parts.push(`⏳ ${item.scheduled}`);
   if (item.due) parts.push(`📅 ${item.due}`);
+  if (item.origin) parts.push(`📌 ${item.origin}`);
   if (item.id) parts.push(`🆔 ${item.id}`);
   if (item.doneDate) parts.push(`✅ ${item.doneDate}`);
   return parts.join(' ');

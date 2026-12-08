@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { computeAlerts, getToday, minutesOf, toDateString, type Item, type Vault } from '@scheduler/core';
+import { CATEGORIES_FILE, computeAlerts, getToday, minutesOf, readCategories, stripCategoryTags, toDateString, type Category, type Item, type Vault } from '@scheduler/core';
 import { dataDir, loadSettings } from './settings';
 import { Notifier, type NotifyInput } from './notify';
 
@@ -66,6 +66,7 @@ export class AlertScheduler {
     const s = loadSettings();
     const view = await getToday(vault, now);
     const items = view.items.map((x) => x.item);
+    const cats = readCategories(await vault.readDoc(CATEGORIES_FILE));
 
     // 이미 지난 지 2분이 넘은 알림은 보내지 않는다 (앱을 늦게 켰을 때 몰아서 뜨지 않게)
     const windowMs = 2 * 60_000;
@@ -74,7 +75,7 @@ export class AlertScheduler {
       if (diff < 0 || this.sent.has(a.key)) continue;
       this.sent.add(a.key);
       if (diff > windowMs) continue;
-      this.notifier.show(message(a.type, a.item, s.alertBeforeMinutes));
+      this.notifier.show(message(a.type, a.item, s.alertBeforeMinutes, cats));
     }
 
     // 하루 마무리
@@ -105,9 +106,10 @@ function timeOf(i: Item): string {
   return i.time ? `${i.time.start}${i.time.end ? ` – ${i.time.end}` : ''}` : '';
 }
 
-function message(type: 'before' | 'start' | 'end', i: Item, before: number): NotifyInput {
+function message(type: 'before' | 'start' | 'end', i: Item, before: number, cats: Category[]): NotifyInput {
   const sub = timeOf(i) || undefined;
-  if (type === 'before') return { tone: 'soon', label: `Starts in ${before}m`, title: i.text, ...(sub ? { sub } : {}) };
-  if (type === 'start') return { tone: 'now', label: 'Starting now', title: i.text, ...(sub ? { sub } : {}) };
-  return { tone: 'end', label: i.kind === 'task' ? 'Done?' : 'Ended', title: i.text, ...(sub ? { sub } : {}) };
+  const title = stripCategoryTags(i.text, cats);
+  if (type === 'before') return { tone: 'soon', label: `Starts in ${before}m`, title, ...(sub ? { sub } : {}) };
+  if (type === 'start') return { tone: 'now', label: 'Starting now', title, ...(sub ? { sub } : {}) };
+  return { tone: 'end', label: i.kind === 'task' ? 'Done?' : 'Ended', title, ...(sub ? { sub } : {}) };
 }

@@ -10,7 +10,10 @@ import {
   type TimeStatus,
   type WithStatus,
 } from './time.js';
-import { INBOX_FILE, Vault, dailyPath, monthlyPath, yearlyPath } from './vault.js';
+import { EVERYDAY_FILE, INBOX_FILE, Vault, dailyPath, monthlyPath, yearlyPath } from './vault.js';
+import { isSkipped, routineTemplates, withRoutines, type RoutineTemplate } from './routines.js';
+
+const templatesOf = async (vault: Vault) => routineTemplates(await vault.readDoc(EVERYDAY_FILE));
 
 export interface DayView {
   date: string;
@@ -25,21 +28,25 @@ function memoOf(doc: ParsedDocument): string {
   return doc.lines.slice(sec.start, sec.end).join('\n').trim();
 }
 
-function dayViewOf(date: string, doc: ParsedDocument | null): DayView {
-  const view: DayView = { date, items: doc?.items ?? [], memo: doc ? memoOf(doc) : '' };
+/** templates를 주면 그날 가상 루틴 항목을 더한다. 건너뛴 루틴 항목은 늘 뺀다 */
+function dayViewOf(date: string, doc: ParsedDocument | null, templates: RoutineTemplate[] = []): DayView {
+  const view: DayView = { date, items: withRoutines(date, doc?.items ?? [], templates), memo: doc ? memoOf(doc) : '' };
   const h = doc ? getHeadline(doc) : undefined;
   if (h) view.headline = h;
   return view;
 }
 
+/** 하루 보기: 루틴은 그날 할 일로 (가상 항목 포함) */
 export async function getDay(vault: Vault, date: string): Promise<DayView> {
-  return dayViewOf(date, await vault.readDoc(dailyPath(date)));
+  const [doc, templates] = await Promise.all([vault.readDoc(dailyPath(date)), templatesOf(vault)]);
+  return dayViewOf(date, doc, templates);
 }
 
 /** 파일이 있는 날만 돌려준다 */
 export async function getRange(vault: Vault, from: string, to: string): Promise<DayView[]> {
   const dates = await vault.listDailyDates(from, to);
-  return Promise.all(dates.map((d) => getDay(vault, d)));
+  // 기간 보기(달력·주간)는 매일 나오는 가상 루틴을 넣지 않는다 (칸마다 반복돼서 가린다)
+  return Promise.all(dates.map(async (d) => dayViewOf(d, await vault.readDoc(dailyPath(d)))));
 }
 
 export async function getInbox(vault: Vault): Promise<Item[]> {
@@ -84,7 +91,7 @@ export async function getMonthSummary(vault: Vault, month: string): Promise<Mont
   const byFile = new Map(all.map((d) => [d.file, d]));
   const days = daysInMonth(month).map((date) => {
     const doc = byFile.get(dailyPath(date)) ?? null;
-    const tasks = doc?.items.filter((i) => i.kind === 'task') ?? [];
+    const tasks = doc?.items.filter((i) => i.kind === 'task' && !isSkipped(i)) ?? [];
     const s: MonthDaySummary = {
       date,
       open: tasks.filter((t) => !t.done).length,
@@ -160,9 +167,12 @@ function isOverdue(i: Item, today: string): boolean {
 export async function getToday(vault: Vault, now: Date, opts: TodayOptions = {}): Promise<TodayView> {
   const today = toDateString(now);
   const nowMin = now.getHours() * 60 + now.getMinutes();
-  const docs = await vault.allDocs();
+  const [docs, templates] = await Promise.all([vault.allDocs(), templatesOf(vault)]);
   const todayDoc = docs.find((d) => d.file === dailyPath(today)) ?? null;
-  const all = docs.flatMap((d) => d.items);
+  const all = docs.flatMap((d) => d.items).filter((i) => !isSkipped(i));
+  // 루틴 항목은 그날 일: 지난 날 못 한 것을 밀린 할 일로 올리지 않는다
+  const routineIds = new Set(templates.map((t) => t.id));
+  const isRoutine = (i: Item) => !!i.origin && routineIds.has(i.origin);
 
   const seen = new Set<string>();
   const items: Item[] = [];
@@ -172,14 +182,14 @@ export async function getToday(vault: Vault, now: Date, opts: TodayOptions = {})
     seen.add(key);
     items.push(i);
   };
-  todayDoc?.items.forEach(push);
+  withRoutines(today, todayDoc?.items ?? [], templates).forEach(push);
   all.filter((i) => i.kind === 'task' && !i.done && (i.due === today || i.scheduled === today)).forEach(push);
 
   const statusOf = (i: Item): TimeStatus => timeStatus(i, nowMin, opts, 'today');
   const sorted = items.map((item) => ({ item, status: statusOf(item) })).sort(compareForToday);
 
   const overdue = all
-    .filter((i) => !seen.has(i.id ?? `${i.file}#${i.line}`) && isOverdue(i, today))
+    .filter((i) => !seen.has(i.id ?? `${i.file}#${i.line}`) && isOverdue(i, today) && !isRoutine(i))
     .sort((a, b) => (a.due ?? a.scheduled ?? a.fileDate ?? '').localeCompare(b.due ?? b.scheduled ?? b.fileDate ?? ''));
 
   const horizon = addDays(today, opts.upcomingDays ?? 7);
@@ -282,7 +292,7 @@ export async function getYear(vault: Vault, year: string): Promise<YearView> {
     let open = 0;
     for (const d of docs) {
       if (d.type !== 'daily' || !d.key?.startsWith(month)) continue;
-      const tasks = d.items.filter((i) => i.kind === 'task');
+      const tasks = d.items.filter((i) => i.kind === 'task' && !isSkipped(i));
       const dn = tasks.filter((t) => t.done).length;
       done += dn;
       open += tasks.length - dn;
