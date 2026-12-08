@@ -117,7 +117,7 @@ export function App() {
     <div className="relative z-10 flex h-full">
       <Sidebar />
       <div className="relative flex min-w-0 flex-1">
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div data-dismiss-editor className="flex min-w-0 flex-1 flex-col">
           {tab === 'dashboard' && <Dashboard />}
           {tab === 'day' && <Day />}
           {tab === 'calendar' && <Calendar />}

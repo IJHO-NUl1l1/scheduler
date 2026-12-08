@@ -380,7 +380,7 @@ function SidebarTree() {
   const RATIO = 0.8;
   const h = Math.round(Math.min(size.h - 8, 300, size.w / RATIO));
   return (
-    <div ref={box} className="flex min-h-0 flex-1 items-end justify-center overflow-hidden py-1">
+    <div ref={box} className="flex min-h-0 flex-1 items-center justify-center overflow-hidden py-1">
       {h >= 64 && size.w > 0 && <SpiralTree width={Math.round(h * RATIO)} height={h} pulse={pulse} build={2600} paused={introOn} />}
     </div>
   );

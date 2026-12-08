@@ -116,6 +116,8 @@ async function updateSync(): Promise<void> {
 const updates = new Updates((s) => send(CH.updateChanged, s));
 
 function showWindow(): void {
+  // 트레이에서 다시 열 때 새 버전 확인 (창을 닫아도 앱은 트레이에서 계속 돌기 때문)
+  if (!win?.isVisible()) updates.recheck();
   if (!win) createWindow();
   win?.show();
   win?.focus();

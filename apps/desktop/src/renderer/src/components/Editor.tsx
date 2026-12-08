@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Priority } from '@scheduler/core/pure';
 import { useStore } from '../store';
 import { addDaysStr, fmtShortDate, todayStr } from '../lib';
@@ -26,6 +26,26 @@ export function Editor() {
     return () => window.removeEventListener('keydown', onKey);
   }, [edit]);
 
+  // 메인 화면(사이드바·페이지)을 누르면 닫는다. Claude 대화창·알림·확인 창은 표시가 없어 그대로 둔다.
+  // 닫기 전에 입력 중인 글·시간을 직접 저장한다 (패널이 바로 사라지면 onBlur 저장이 안 올 수 있다)
+  const panel = useRef<HTMLElement>(null);
+  const flush = useRef<() => void>(() => {});
+  // 같은 값을 두 번 보내지 않게 (직접 저장 뒤 blur가 또 오는 경우). 항목이 바뀌면 비운다
+  const sent = useRef<{ ref?: string; text?: string; time?: string }>({});
+  if (sent.current.ref !== item?.ref) sent.current = { ref: item?.ref };
+  const open = !!item;
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Element | null;
+      if (!t || panel.current?.contains(t) || !t.closest('[data-dismiss-editor]')) return;
+      flush.current();
+      edit(null);
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    return () => document.removeEventListener('pointerdown', onDown, true);
+  }, [open, edit]);
+
   if (!item) return null;
   const today = todayStr();
   const isGoal = item.section === '목표';
@@ -34,7 +54,9 @@ export function Editor() {
 
   const saveText = () => {
     const t = text.trim();
-    if (t && t !== item.text) void op('update', ref, { text: t });
+    if (!t || t === item.text || t === sent.current.text) return;
+    sent.current.text = t;
+    void op('update', ref, { text: t });
   };
   const saveTime = (s: string, e: string) => {
     if (!s) {
@@ -43,11 +65,17 @@ export function Editor() {
     }
     if (e && e <= s) return;
     if (s === item.time?.start && (e || undefined) === item.time?.end) return;
+    if (sent.current.time === `${s}-${e}`) return;
+    sent.current.time = `${s}-${e}`;
     void op('setTime', ref, s, e || undefined);
+  };
+  flush.current = () => {
+    saveText();
+    if (start !== (item.time?.start ?? '') || end !== (item.time?.end ?? '')) saveTime(start, end);
   };
 
   return (
-    <aside className="absolute top-0 right-0 bottom-0 z-40 flex w-[360px] flex-col border-l border-line bg-surface shadow-2xl shadow-black/50">
+    <aside ref={panel} className="absolute top-0 right-0 bottom-0 z-40 flex w-[360px] flex-col border-l border-line bg-surface shadow-2xl shadow-black/50">
       <header className="flex items-center gap-2 border-b border-line px-4 py-3">
         <span className="text-[13px] font-semibold">{isGoal ? 'Edit goal' : 'Edit item'}</span>
         <span className="text-[11px] text-faint">{where ? fmtShortDate(where, today) : item.file.replace(/\.md$/, '')}</span>
