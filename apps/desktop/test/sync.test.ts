@@ -146,9 +146,9 @@ it('로드맵 파일은 통째로 오가고, 나중에 고친 쪽이 이기고, 
 
   // 둘 다 오프라인에서 고치면 나중에 고친 파일 전체가 남는다
   a.online = false;
-  await a.put(SEC, '## A가 먼저\n', 20);
+  await a.put(SEC, '## A가 먼저\n', -5);
   await a.sync();
-  await b.put(SEC, '## B가 나중\n', 10);
+  await b.put(SEC, '## B가 나중\n', -10);
   await b.sync();
   a.online = true;
   await a.sync();
