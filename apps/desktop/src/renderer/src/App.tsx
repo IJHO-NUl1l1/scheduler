@@ -3,6 +3,7 @@ import { useStore } from './store';
 import { periodOf, useNow } from './lib';
 import { ConfirmDialog, SettingsDialog, Sidebar, Toasts } from './components/Shell';
 import { Editor } from './components/Editor';
+import { Boundary } from './components/Boundary';
 import { DragLayer } from './drag';
 import { ChatPanel } from './components/ChatPanel';
 import { UpdateDialog } from './components/UpdateDialog';
@@ -17,6 +18,7 @@ export function App() {
   const { app, tab, init, load, chatOpen, onChatEvent, lastExternalAt, prefs } = useStore();
   const now = useNow();
   const theme = useTheme();
+  const editingRef = useStore((s) => s.editing?.ref);
   const Background = theme.Background;
 
   // 테마·글꼴: <html data-theme / data-font>. 바뀔 때만 잠깐 색 전환 효과
@@ -123,13 +125,17 @@ export function App() {
       <Sidebar />
       <div className="relative flex min-w-0 flex-1">
         <div data-dismiss-editor className="flex min-w-0 flex-1 flex-col">
-          {tab === 'dashboard' && <Dashboard />}
-          {tab === 'day' && <Day />}
-          {tab === 'calendar' && <Calendar />}
-          {tab === 'goals' && <Goals />}
-          {tab === 'roadmap' && <Roadmap />}
+          <Boundary resetKey={tab}>
+            {tab === 'dashboard' && <Dashboard />}
+            {tab === 'day' && <Day />}
+            {tab === 'calendar' && <Calendar />}
+            {tab === 'goals' && <Goals />}
+            {tab === 'roadmap' && <Roadmap />}
+          </Boundary>
         </div>
-        <Editor />
+        <Boundary resetKey={editingRef} fallback={null}>
+          <Editor />
+        </Boundary>
         {external && <div className="pointer-events-none absolute top-3 left-1/2 z-30 -translate-x-1/2 rounded-full bg-accent-soft px-3 py-1 text-[12px] text-accent">바깥에서 변경됨 · 바뀐 항목을 표시했어요</div>}
       </div>
       {chatOpen && <ChatPanel />}

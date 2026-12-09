@@ -47,6 +47,9 @@ export function Editor() {
     return () => document.removeEventListener('pointerdown', onDown, true);
   }, [open, edit]);
 
+  // 훅은 모두 아래 return보다 위에서 부른다 (항목이 생길 때 훅 개수가 달라지면 화면 전체가 깨진다)
+  const routineIds = useStore((s) => s.routines);
+
   if (!item) return null;
   const today = todayStr();
   const isGoal = item.section === '목표' && /^(Monthly|Yearly)\//.test(item.file);
@@ -54,7 +57,6 @@ export function Editor() {
   const roadmapItem = item.file.startsWith('Roadmap/') && item.file !== 'Roadmap/_everyday.md';
   const routine = item.file === 'Roadmap/_everyday.md';
   // 그날 루틴 항목(가상 포함): 날짜에 붙어 있어서 옮길 수 없다
-  const routineIds = useStore((s) => s.routines);
   const routineInstance = !!item.origin && routineIds.some((r) => r.id === item.origin);
   const where = roadmapItem ? (item.scheduled ?? null) : (item.fileDate ?? null);
   const ref = item.ref;
