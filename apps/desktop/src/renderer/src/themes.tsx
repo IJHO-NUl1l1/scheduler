@@ -49,8 +49,6 @@ export interface ThemeDef {
   heatFull?: ReactNode;
   /** 달력 칸에 붙는 작은 표시 */
   dayMark?(date: string): ReactNode;
-  /** 빈 상태 앞에 붙는 그림 */
-  emptyArt?: ReactNode;
   /** 사이드바 메뉴 아래 빈 공간을 채우는 장식 */
   SidebarFeature?: ComponentType;
   /** 대시보드 섹션 제목 앞 아이콘 (순서대로 돌려 쓴다) */
@@ -114,7 +112,7 @@ function ChristmasBackground() {
         className="pointer-events-none fixed inset-0 z-0"
         style={{
           background:
-            'radial-gradient(900px 480px at 85% -8%, rgb(67 168 101 / 0.20), transparent 70%), radial-gradient(760px 420px at 8% -6%, rgb(214 57 63 / 0.16), transparent 70%), radial-gradient(1200px 600px at 50% 120%, rgb(233 196 106 / 0.06), transparent 70%), linear-gradient(180deg, #0d1c15 0%, #0a1510 55%, #08110d 100%)',
+            'radial-gradient(760px 420px at 8% -6%, rgb(214 57 63 / 0.10), transparent 70%), radial-gradient(1200px 600px at 50% 120%, rgb(233 196 106 / 0.05), transparent 70%), linear-gradient(180deg, #121211 0%, #0f0f0e 55%, #0b0b0a 100%)',
         }}
       />
       <div aria-hidden className="pointer-events-none fixed inset-0 z-0">
@@ -407,7 +405,7 @@ function ChristmasIntro({ onDone }: { onDone: () => void }) {
     <div
       onClick={close}
       className={`fixed inset-0 z-[80] flex cursor-pointer flex-col items-center justify-center transition-opacity duration-500 ${leaving ? 'opacity-0' : 'opacity-100'}`}
-      style={{ background: 'radial-gradient(60% 60% at 50% 55%, rgb(16 40 28 / 0.94), rgb(6 12 9 / 0.97))' }}
+      style={{ background: 'radial-gradient(60% 60% at 50% 55%, rgb(26 26 24 / 0.94), rgb(8 8 8 / 0.97))' }}
     >
       {start ? <SpiralTree width={Math.round(h * 0.72)} height={h} build={2300} density={1.05} onBuilt={() => setBuilt(true)} /> : <div style={{ width: Math.round(h * 0.72), height: h }} />}
       <div className={`mt-5 text-center transition-all duration-700 ${built ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0'}`}>
@@ -458,11 +456,6 @@ const christmasTheme: ThemeDef = {
   ChatBackdrop: ChatSnow,
   headingIcons: [<GoldTree key="t" size={26} />, <GoldStar key="s" size={19} />, <GoldGift key="g" size={19} />],
   dayMark: (date) => (date.endsWith('-12-25') ? <GoldTree size={12} /> : null),
-  emptyArt: (
-    <span className="mr-1.5 inline-block align-[-2px] text-gold/80">
-      <Snowflake size={13} />
-    </span>
-  ),
 };
 
 export const THEMES: Record<ThemeId, ThemeDef> = { default: defaultTheme, christmas: christmasTheme };

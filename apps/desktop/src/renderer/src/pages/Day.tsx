@@ -6,7 +6,7 @@ import { QuickAdd } from '../components/QuickAdd';
 import { ItemTree, justCompleted, useItemText, useLingerRefresh } from '../components/ItemRow';
 import { Timeline } from '../components/Timeline';
 import { useDrag } from '../drag';
-import { Card, Empty, Pager, SectionTitle } from '../components/ui';
+import { Card, Pager, SectionTitle } from '../components/ui';
 
 export function Day() {
   const { day, dayView, home, go, op, app, hideDone, setHideDone, edit, routines } = useStore();
@@ -73,7 +73,7 @@ export function Day() {
             </div>
   
             {overdue.length > 0 && (
-              <Card title={<span className="text-warn">Overdue {overdue.length}</span>} right={<span className="text-[11px] text-faint">자동으로 옮기지 않아요 · 끌어서 Tasks나 타임라인에 놓을 수 있어요</span>}>
+              <Card title={<span className="text-warn">Overdue {overdue.length}</span>}>
                 <ItemTree items={overdue} rowProps={{ showWhere: true, actions: ['today', 'tomorrow', 'delete'] }} />
               </Card>
             )}
@@ -113,18 +113,14 @@ export function Day() {
                   ))}
                 </div>
               )}
-              {shown.length ? (
-                <ItemTree items={shown} statusOf={isToday ? statusOf : (i) => statusFor(i, day, now)} rowProps={{ reorder: true }} />
-              ) : (
-                <Empty>{tasks.length ? '모두 완료했어요.' : '아직 할 일이 없어요. 위에서 추가하세요.'}</Empty>
-              )}
+              {shown.length > 0 && <ItemTree items={shown} statusOf={isToday ? statusOf : (i) => statusFor(i, day, now)} rowProps={{ reorder: true }} />}
               {pulledIn.length > 0 && (
                 <div className="mt-3 border-t border-line pt-3">
                   <SectionTitle>Due or scheduled today</SectionTitle>
                   <ItemTree items={pulledIn} rowProps={{ showWhere: true, actions: ['today', 'delete'] }} />
                 </div>
               )}
-              <QuickAdd defaultDate={day} className="mt-3" placeholder="Add to this day — 예: 14시-15시 회의 @ · 보고서 !" />
+              <QuickAdd defaultDate={day} className="mt-3" placeholder="Add to this day — 예: 14시-15시 회의 @ · 보고서 ~12/31" />
             </Card>
             </div>
   

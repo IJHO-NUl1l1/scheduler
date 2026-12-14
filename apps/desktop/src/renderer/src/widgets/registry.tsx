@@ -48,14 +48,7 @@ function NowWidget({ home, now }: WidgetProps) {
   const m = nowMinOf(now);
   const timed = [...by(home, 'soon'), ...by(home, 'upcoming')].filter((i) => i.time).sort((a, b) => (startMinutes(a) ?? 0) - (startMinutes(b) ?? 0));
   const next = timed[0] ?? by(home, 'open').find((i) => i.kind === 'task' && !i.done);
-  if (!next) {
-    return (
-      <div className="flex h-full flex-col justify-center">
-        <div className="text-[18px] font-semibold tracking-tight text-faint">다음 할 일이 없어요</div>
-        <div className="mt-1 text-[12.5px] text-faint">오늘 남은 일정도, 남은 할 일도 없어요</div>
-      </div>
-    );
-  }
+  if (!next) return null;
   const start = startMinutes(next);
   const left = start !== undefined && start !== null ? start - m : null;
   return (
@@ -93,11 +86,10 @@ function AttentionWidget({ home }: WidgetProps) {
   const due = t.upcoming.filter((i) => i.due && i.due <= addDaysStr(t.date, 7) && (!i.done || justCompleted(i.ref))).sort((a, b) => (a.due! < b.due! ? -1 : 1));
   if (!late.length && !due.length) {
     return (
-      <div className="flex h-full flex-col items-start justify-center gap-2 text-muted">
+      <div className="flex h-full items-center">
         <span className="flex h-7 w-7 items-center justify-center rounded-full bg-ok-soft text-ok">
           <Icon name="check" size={14} strokeWidth={2.4} />
         </span>
-        <span className="text-[13px]">놓친 것도, 급한 마감도 없어요</span>
       </div>
     );
   }
@@ -258,11 +250,7 @@ function TodayListWidget({ home }: WidgetProps) {
   return (
     <div className="flex h-full flex-col">
       <div className="-mx-2 flex-1 overflow-y-auto">
-        {items.length ? (
-          <ItemTree items={items.slice(0, 10).map((x) => x.item)} statusOf={(i) => statusMap.get(i.ref)} rowProps={{ compact: true, actions: ['tomorrow', 'delete'] }} />
-        ) : (
-          <p className="px-2 py-3 text-[13px] text-faint">오늘 할 일이 없어요.</p>
-        )}
+        {items.length > 0 && <ItemTree items={items.slice(0, 10).map((x) => x.item)} statusOf={(i) => statusMap.get(i.ref)} rowProps={{ compact: true, actions: ['tomorrow', 'delete'] }} />}
         {items.length > 10 && <p className="px-2 pt-1 text-[11px] text-faint">외 {items.length - 10}개</p>}
       </div>
       <QuickAdd defaultDate={home.today.date} className="mt-2" placeholder="Add to today" />
@@ -438,7 +426,7 @@ function InboxWidget({ home }: WidgetProps) {
   return (
     <div className="flex h-full flex-col">
       <div className="-mx-2 flex-1">
-        {home.inbox.length ? <ItemTree items={home.inbox.slice(0, 5)} rowProps={{ compact: true, actions: ['today', 'delete'] }} /> : <p className="px-2 py-3 text-[13px] text-faint">비어 있어요</p>}
+        {home.inbox.length ? <ItemTree items={home.inbox.slice(0, 5)} rowProps={{ compact: true, actions: ['today', 'delete'] }} /> : null}
         {home.inbox.length > 5 && <p className="px-2 text-[11px] text-faint">외 {home.inbox.length - 5}개</p>}
       </div>
       <QuickAdd defaultDate={null} className="mt-2" placeholder="Add to backlog" />

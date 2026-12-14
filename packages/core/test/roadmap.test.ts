@@ -6,7 +6,6 @@ import {
   addSection,
   renameSection,
   deleteSection,
-  autoPull,
   cadenceAllows,
   completeTask,
   deleteTask,
@@ -188,7 +187,7 @@ describe('섹션·제목·항목 만들기', () => {
     await addRoadmapItems(vault, { section: '공부', heading: 'Ethernaut', subheading: '입문', items: ['00 Hello', { text: '01 Fallback', children: ['풀기'] }] });
     await addRoadmapItems(vault, { section: '공부', heading: 'Ethernaut', subheading: '중급', items: ['13 Gate'] });
     await addRoadmapItems(vault, { section: '공부', heading: 'Ethernaut', subheading: '입문', items: ['02 Fallout'] });
-    await updateHeading(vault, '공부', 'Ethernaut', undefined, { tags: ['programming'], cadence: '1/day 평일', template: ['문제 풀기', 'velog'], source: 'https://x.y' });
+    await updateHeading(vault, '공부', 'Ethernaut', undefined, { tags: ['programming'], template: ['문제 풀기', 'velog'], source: 'https://x.y' });
     await updateHeading(vault, '공부', 'Ethernaut', '중급', { target: '2027-02' });
     await addRoadmapItems(vault, { section: '운동', heading: '하체', items: ['스쿼트 3×15'] });
 
@@ -201,7 +200,7 @@ describe('섹션·제목·항목 만들기', () => {
         'order: 1',
         '---',
         '## Ethernaut #programming',
-        '> 🔗 https://x.y · 📥 1/day 평일 · 🧩 문제 풀기, velog',
+        '> 🔗 https://x.y · 🧩 문제 풀기, velog',
         '### 입문',
         '- [ ] 00 Hello 🆔 x',
         '- [ ] 01 Fallback 🆔 x',
@@ -301,22 +300,11 @@ describe('꺼내기', () => {
   it('평일에 하루 1개씩 배치', async () => {
     const { vault, read } = await vaultWith({ 'Roadmap/공부.md': STUDY });
     // 2026-12-11 금 → 금, (토일 건너뜀) 월
-    const out = await scheduleFromRoadmap(vault, { section: '공부', heading: 'Ethernaut', from: '2026-12-11' });
+    const out = await scheduleFromRoadmap(vault, { section: '공부', heading: 'Ethernaut', from: '2026-12-11', days: '평일' });
     expect(out.map((i) => `${i.fileDate} ${i.origin}`)).toEqual(['2026-12-11 e00001', '2026-12-14 e00002', '2026-12-15 e00014']);
     const two = await scheduleFromRoadmap(vault, { section: '공부', from: '2026-12-20', perDay: 2, days: '매일' });
     expect(two.map((i) => `${i.fileDate} ${i.origin}`)).toEqual(['2026-12-20 l00001', '2026-12-20 t00001']);
     expect(await read('Roadmap/공부.md')).toContain('⏳ 2026-12-11 🆔 e00001');
-  });
-
-  it('자동 꺼내기: 규칙 요일에만, 이미 꺼낸 만큼 빼고, 보류 제목은 건너뛴다', async () => {
-    const { vault } = await vaultWith({ 'Roadmap/공부.md': STUDY });
-    expect(await autoPull(vault, '2026-12-12')).toEqual([]); // 토
-    const a = await autoPull(vault, '2026-12-14');
-    expect(a.map((i) => i.origin)).toEqual(['e00001']);
-    expect(await autoPull(vault, '2026-12-14')).toEqual([]);
-    expect((await autoPull(vault, '2026-12-15', 0)).length).toBe(0);
-    const b = await autoPull(vault, '2026-12-15');
-    expect(b.map((i) => i.origin)).toEqual(['e00002']);
   });
 });
 
@@ -406,13 +394,12 @@ describe('Every Day', () => {
     expect(await texts(vault, '2026-12-20')).toEqual([]);
   });
 
-  it('지난 날 못 한 루틴은 밀린 할 일이 아니고, 자동 꺼내기 총량에도 안 센다', async () => {
+  it('지난 날 못 한 루틴은 밀린 할 일이 아니다', async () => {
     const { vault } = await vaultWith({ ...files(), 'Roadmap/공부.md': STUDY });
     const r = await addEveryday(vault, { text: '물 2L' }, '2026-12-01');
     await vault.materializeRoutine(r.id!, '2026-12-05');
     expect((await getToday(vault, new Date(2026, 11, 8, 9, 0))).overdue).toEqual([]);
     await setRoutineDone(vault, r.id!, '2026-12-14', true);
-    expect((await autoPull(vault, '2026-12-14', 1)).map((i) => i.origin)).toEqual(['e00001']);
     expect((await getRoutines(vault, '2026-12-14')).map((x) => x.doneToday)).toEqual([true]);
   });
 });

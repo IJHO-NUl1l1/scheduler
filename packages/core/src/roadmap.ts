@@ -394,10 +394,7 @@ export interface HeadingPatch {
   tags?: string[];
   /** YYYY-MM 또는 YYYY-MM-DD, null이면 지움 */
   target?: string | null;
-  paused?: boolean;
   source?: string | null;
-  /** `1/day 평일` 형식, null이면 지움 */
-  cadence?: string | null;
   template?: string[] | null;
   goal?: string | null;
 }
@@ -412,14 +409,9 @@ function applyPatch(title: HeadingTitle, meta: HeadingMeta, p: HeadingPatch): { 
     else if (isMonthString(p.target) || isDateString(p.target)) t.target = p.target;
     else fail(`목표 시기 형식이 잘못됨 (YYYY-MM 또는 YYYY-MM-DD): ${p.target}`);
   }
-  if (p.paused !== undefined) t.paused = p.paused;
   if (p.source !== undefined) {
     if (p.source) m.source = p.source.trim();
     else delete m.source;
-  }
-  if (p.cadence !== undefined) {
-    if (p.cadence) m.cadence = parseCadence(p.cadence) ?? fail(`꺼내기 규칙 형식이 잘못됨 (예: 1/day 평일): ${p.cadence}`);
-    else delete m.cadence;
   }
   if (p.template !== undefined) {
     const list = (p.template ?? []).map((x) => x.replace(/[,\r\n]+/g, ' ').trim()).filter(Boolean);
@@ -640,14 +632,12 @@ export async function removeRoutine(vault: Vault, id: string, today = toDateStri
 // ── 꺼내기 ──
 
 /** 항목에 적용되는 설정: 가까운 소제목 → 대제목 */
-function metaFor(doc: ParsedDocument, item: Item): { template?: string[]; cadenceHeading?: Heading } {
+function metaFor(doc: ParsedDocument, item: Item): { template?: string[] } {
   const chain: Heading[] = [];
   for (let h = doc.headings.find((x) => x.line === item.headingLine); h; h = h.parentLine === undefined ? undefined : doc.headings.find((x) => x.line === h!.parentLine)) chain.push(h);
-  const out: { template?: string[]; cadenceHeading?: Heading } = {};
+  const out: { template?: string[] } = {};
   const tpl = chain.find((h) => h.meta.template?.length)?.meta.template;
   if (tpl) out.template = tpl;
-  const ch = chain.find((h) => h.meta.cadence);
-  if (ch) out.cadenceHeading = ch;
   return out;
 }
 
@@ -692,7 +682,7 @@ export interface ScheduleInput {
   /** 시작 날짜 */
   from: string;
   perDay?: number;
-  /** `매일`/`평일`/`주말`/`월수금`. 없으면 제목의 꺼내기 규칙, 그것도 없으면 매일 */
+  /** `매일`/`평일`/`주말`/`월수금`. 없으면 매일 */
   days?: string;
   /** 꺼낼 개수. 없으면 남은 것 전부 */
   count?: number;
@@ -707,7 +697,6 @@ export async function scheduleFromRoadmap(vault: Vault, input: ScheduleInput): P
   const cands = candidates(doc, h);
   let cadence: Cadence = { perDay: input.perDay ?? 1, days: [] };
   if (input.days) cadence = parseCadence(`${cadence.perDay}/day ${input.days}`) ?? fail(`요일 형식이 잘못됨: ${input.days}`);
-  else if (h?.meta.cadence) cadence = { perDay: input.perDay ?? h.meta.cadence.perDay, days: h.meta.cadence.days };
   if (cadence.perDay < 1) fail('하루 개수는 1 이상');
   const todo = cands.slice(0, input.count ?? cands.length);
   const out: Item[] = [];
@@ -734,40 +723,3 @@ function candidates(doc: ParsedDocument, h: Heading | undefined): Item[] {
   return doc.items.filter((i) => i.kind === 'task' && !i.done && !i.scheduled && i.parentLine === undefined && (!h || (i.headingLine !== undefined && lines.has(i.headingLine))));
 }
 
-/**
- * 꺼내기 규칙(📥) 자동 실행: 진행 중인 섹션의 규칙마다, 오늘 그 규칙에서 꺼낸 할 일이 정한 수보다 적으면 채운다.
- * cap: 하루에 규칙으로 꺼낸 할 일 총량 (없으면 제한 없음). 앱이 하루 처음 열 때 한 번 부른다.
- */
-export async function autoPull(vault: Vault, today: string, cap?: number): Promise<Item[]> {
-  if (!isDateString(today)) fail(`날짜 형식이 잘못됨 (YYYY-MM-DD): ${today}`);
-  const [daily, routines] = await Promise.all([vault.readDoc(dailyPath(today)), routineIds(vault)]);
-  const pulledToday = new Set((daily?.items ?? []).filter((i) => i.origin && i.parentLine === undefined && !routines.has(i.origin)).map((i) => i.origin!));
-  let total = pulledToday.size;
-  const out: Item[] = [];
-  for (const file of await vault.listRoadmap()) {
-    const doc = await vault.readDoc(file);
-    if (!doc || fmStatus(doc) !== 'active') continue;
-    for (const h of doc.headings) {
-      const c = h.meta.cadence;
-      if (!c || !cadenceAllows(c, today) || isPaused(doc, h)) continue;
-      // 이 규칙이 맡은 항목: 가장 가까운 규칙 제목이 h인 것
-      const mine = doc.items.filter((i) => i.kind === 'task' && i.parentLine === undefined && metaFor(doc, i).cadenceHeading?.line === h.line);
-      const have = mine.filter((i) => i.id && pulledToday.has(i.id)).length;
-      let need = c.perDay - have;
-      for (const it of mine) {
-        if (need <= 0 || (cap !== undefined && total >= cap)) break;
-        if (it.done || it.scheduled) continue;
-        out.push(await pullFromRoadmap(vault, it.id ?? `${it.file}#L${it.line + 1}`, today));
-        need--;
-        total++;
-      }
-    }
-  }
-  return out;
-}
-
-function isPaused(doc: ParsedDocument, h: Heading): boolean {
-  if (h.title.paused) return true;
-  const parent = h.parentLine !== undefined ? doc.headings.find((x) => x.line === h.parentLine) : undefined;
-  return !!parent?.title.paused;
-}

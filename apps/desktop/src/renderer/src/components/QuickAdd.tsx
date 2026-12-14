@@ -41,7 +41,7 @@ export function QuickAdd({ defaultDate, placeholder, autoFocus, onDone, classNam
               onDone?.();
             }
           }}
-          placeholder={placeholder ?? (defaultDate ? `Add to ${fmtShortDate(defaultDate, today)} — 15시-16시 회의 @ · 보고서 ~금요일 !` : 'Add to backlog')}
+          placeholder={placeholder ?? (defaultDate ? `Add to ${fmtShortDate(defaultDate, today)} — 15시-16시 회의 @ · 보고서 ~12/31` : 'Add to backlog')}
           className="h-9 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-faint"
         />
       </div>
@@ -51,7 +51,6 @@ export function QuickAdd({ defaultDate, placeholder, autoFocus, onDone, classNam
           {preview.start && <Chip>{preview.end ? `${preview.start}–${preview.end}` : preview.start}</Chip>}
           {preview.kind === 'event' && <Chip>Event</Chip>}
           {preview.due && <Chip>Due {fmtShortDate(preview.due, today)}</Chip>}
-          {preview.priority && <Chip>{preview.priority === 'highest' ? 'Highest' : 'High'}</Chip>}
           <span className="ml-1 truncate text-ink">{preview.text || '(empty)'}</span>
           <span className="ml-auto text-faint">Enter</span>
         </div>

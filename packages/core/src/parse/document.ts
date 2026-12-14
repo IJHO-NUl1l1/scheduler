@@ -1,6 +1,7 @@
 import YAML from 'yaml';
 import type { Item, NoteType } from '../model.js';
 import { parseLine } from './line.js';
+import { readMemo } from '../memo.js';
 import { parseHeadingTitle, parseMeta, type HeadingMeta, type HeadingTitle } from '../roadmap-format.js';
 
 /** 항목을 읽는 섹션. 그 밖의 섹션(메모 등)은 보존만 한다 */
@@ -180,6 +181,8 @@ export function parseDocument(content: string, file: string): ParsedDocument {
       if (parent) item.parentLine = parent.line;
       if (type === 'daily' && key) item.fileDate = key;
       if (near !== undefined) item.headingLine = near;
+      const memo = readMemo(lines, item);
+      if (memo) item.memo = memo;
       items.push(item);
       stack.push({ indent, line: i });
     }

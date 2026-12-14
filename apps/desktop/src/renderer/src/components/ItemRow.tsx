@@ -151,7 +151,6 @@ export function ItemRow({ item, status, depth = 0, showWhere, showDue = true, ac
       <Checkbox item={item} />
       {time && <span className={`tabular shrink-0 text-[12px] ${item.kind === 'task' ? 'text-muted' : 'text-event'} ${done ? 'opacity-40' : ''}`}>{time}</span>}
       <span className={`min-w-0 flex-1 truncate text-[13.5px] ${done ? 'text-faint line-through decoration-faint' : 'text-ink'}`}>
-        {item.priority === 'highest' || item.priority === 'high' ? <span className="mr-1 font-bold text-warn">{item.priority === 'highest' ? '!!' : '!'}</span> : null}
         {shown.text}
       </span>
       {shown.reps && <span className={`reps-chip tabular shrink-0 ${done ? 'opacity-50' : ''}`}>{shown.reps}</span>}

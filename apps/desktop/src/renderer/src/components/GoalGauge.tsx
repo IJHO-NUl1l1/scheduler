@@ -11,7 +11,7 @@ export function GoalGauge({ value, empty, height = 6 }: { value: number; empty?:
   // 처음엔 0에서 서서히 차오르고, 값이 바뀌면 그 자리에서 이어서 움직인다 (styles.css .gauge-fill 전환)
   const on = useMounted();
   return (
-    <div className={`gauge-track w-full overflow-hidden rounded-full ${empty ? 'gauge-empty' : ''}`} style={{ height }}>
+    <div className={"gauge-track w-full overflow-hidden rounded-full"} style={{ height }}>
       {/* 0일 때도 막대를 두어야 0 → 값으로 바뀔 때 전환이 보인다 */}
       {!empty && <div className="gauge-fill h-full rounded-full" style={{ width: `${on ? v * 100 : 0}%` }} />}
     </div>

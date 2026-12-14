@@ -1,4 +1,3 @@
-import type { Priority } from './model.js';
 import { addDays, isDateString, parseDate, toDateString } from './dates.js';
 import { isValidTime, normalizeTime } from './parse/line.js';
 
@@ -7,13 +6,12 @@ import { isValidTime, normalizeTime } from './parse/line.js';
  *
  *   "15:00-16:00 서류 검토"        → 오늘, 시간 할 일
  *   "내일 오후 3시 회의 @"          → 내일 15:00, 일정(체크박스 없음)
- *   "금요일 보고서 ~11/28 !"       → 이번/다음 금요일, 마감 11-28, 우선순위 높음
+ *   "금요일 보고서 ~11/28"         → 이번/다음 금요일, 마감 11-28
  *   "인박스 언젠가 할 일"           → Inbox
  *
  * - 날짜: 오늘 내일 모레 글피, 월요일~일요일(오늘 이후 가장 가까운 날, "요일"까지 써야 함), M/D, M-D, YYYY-MM-DD, 인박스|inbox
  * - 시간: HH:mm, HH:mm-HH:mm, N시, N시 반, N시-M시, 오전/오후 붙이기
  * - 마감: ~M/D, ~YYYY-MM-DD, 마감 M/D
- * - 우선순위: ! 높음, !! 최상
  * - @ 가 있으면 일정(체크박스 없음)
  */
 export interface QuickAdd {
@@ -24,7 +22,6 @@ export interface QuickAdd {
   start?: string;
   end?: string;
   due?: string;
-  priority?: Priority;
 }
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -93,13 +90,6 @@ export function parseQuickAdd(input: string, today: string, defaultDate: string 
   if (/(^|\s)@(?=\s|$)/.test(s)) {
     out.kind = 'event';
     s = s.replace(/(^|\s)@(?=\s|$)/g, ' ');
-  }
-
-  // 우선순위
-  const pm = /(^|\s)(!{1,2})(?=\s|$)/.exec(s);
-  if (pm) {
-    out.priority = pm[2] === '!!' ? 'highest' : 'high';
-    s = s.replace(pm[0], ' ');
   }
 
   // 마감

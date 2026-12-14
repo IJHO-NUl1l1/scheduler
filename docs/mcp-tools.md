@@ -28,14 +28,14 @@
 | `get_range` | `from`, `to` | 기간 내 날짜별 일정·할 일 |
 | `get_month_summary` | `month` | 월 목표 + 날짜별 headline + 미완료 할 일 수 |
 | `get_inbox` | - | Inbox 할 일 |
-| `search_tasks` | `query?`, `status?`, `dueBefore?`, `priority?` | 조건에 맞는 할 일 (ID 포함) |
+| `search_tasks` | `query?`, `status?`, `dueBefore?`, `tag?` | 조건에 맞는 할 일 (ID 포함) |
 
 ## 수정 도구
 
 | 도구 | 입력 | 동작 |
 |---|---|---|
-| `add_task` | `text`, `date?`(없으면 Inbox), `start?`, `end?`, `due?`, `priority?`, `parentId?` | 할 일 추가, ID 부여 |
-| `update_task` | `id`, 바꿀 필드 | 내용·마감·우선순위 수정 |
+| `add_task` | `text`, `date?`(없으면 Inbox), `start?`, `end?`, `due?`, `parentId?` | 할 일 추가, ID 부여 |
+| `update_task` | `id`, 바꿀 필드 | 내용·마감·예정일·메모 수정. `memo`는 항목 아래 들여쓴 글 전체를 바꾼다 (null이면 지움). 조회 결과에는 메모 앞부분만 나온다 |
 | `set_task_time` | `id`, `start?`, `end?` | 시간 할당/변경. 둘 다 없으면 시간 빼기 |
 | `complete_task` | `id`, `done?` | 완료/완료 취소, ✅ 날짜 기록. 부모·하위가 함께 움직인다: 부모를 완료/취소하면 하위 할 일 모두 완료/취소. 하위 할 일이 모두 끝나면 부모도 자동 완료, 하나라도 남으면 부모도 취소 (조부모까지) |
 | `move_task` | `id`, `toDate?`(없으면 Inbox) | 다른 날짜로 이동 |
@@ -56,7 +56,7 @@
 | `add_roadmap_section` | `name`, `kind?`, `tags?`, `order?` | 섹션 파일 만들기 |
 | `update_roadmap_section` | `name`, `kind?`, `tags?`, `order?`, `status?` | 섹션 설정 수정 |
 | `add_roadmap_heading` | `section`, `name`, `parent?`, 제목 설정 | 대제목(parent 있으면 소제목) 만들기 |
-| `update_roadmap_heading` | `section`, `heading`, `subheading?`, `name?`, `paused?`, 제목 설정 | 제목 수정. 설정: `tags`, `target`, `source`, `cadence`, `template`, `goal` (null이면 지움) |
+| `update_roadmap_heading` | `section`, `heading`, `subheading?`, `name?`, 제목 설정 | 제목 수정. 설정: `tags`, `target`, `source`, `template`, `goal` (null이면 지움) |
 | `add_roadmap_items` | `section`, `heading?`, `subheading?`, `items[]`(문자열 또는 `text`+`children`) | 한 번에 최대 200개. 섹션·제목이 없으면 만든다 |
 | `tag_items` | `refs[]`, `tag`, `remove?` | #태그 붙이기·떼기 |
 | `add_everyday` | `text?` 또는 `fromRef?` | 루틴 추가 (삭제는 `delete_task`) |

@@ -7,6 +7,7 @@ import gowunKoFile from '@fontsource/gowun-batang/files/gowun-batang-korean-400-
 import gowunLatinFile from '@fontsource/gowun-batang/files/gowun-batang-latin-400-normal.woff2?asset';
 import { dataDir, loadSettings } from './settings';
 import { NATIVE_THEMES, fontOf, type ThemeId } from '../shared/themes';
+import { hollySvg } from '../shared/ornament';
 
 /**
  * 시간 알림 팝업. OS 기본 알림 대신 앱과 같은 디자인의 작은 창을 화면 오른쪽 아래에 띄운다.
@@ -48,14 +49,8 @@ function fontFaces(): string {
   return pre + gowun;
 }
 
-/** 크리스마스 알림 장식: 오른쪽 위 호랑가시 가지와 금빛 별, 내리는 눈 */
-const XMAS_DECOR = `<svg class="deco" width="74" height="46" viewBox="0 0 74 46" aria-hidden="true">
-  <path d="M74 2 C 58 6, 46 14, 38 30" fill="none" stroke="#5a7a4e" stroke-width="1.4" stroke-linecap="round"/>
-  <g fill="#2f6b45"><ellipse cx="60" cy="8" rx="7" ry="2.6" transform="rotate(-25 60 8)"/><ellipse cx="50" cy="15" rx="6.5" ry="2.4" transform="rotate(-45 50 15)"/><ellipse cx="66" cy="13" rx="6" ry="2.2" transform="rotate(15 66 13)"/><ellipse cx="43" cy="23" rx="6" ry="2.2" transform="rotate(-60 43 23)"/></g>
-  <circle cx="38" cy="33" r="4.2" fill="#d6393f"/><circle cx="36.6" cy="31.6" r="1.2" fill="#fff" opacity=".55"/>
-  <path d="M56 22 l1.6 3.4 3.7 .5 -2.7 2.6 .7 3.7 -3.3 -1.8 -3.3 1.8 .7 -3.7 -2.7 -2.6 3.7 -.5z" fill="#e9c46a"/>
-</svg>
-<i class="sn" style="left:18%;animation-delay:-1s"></i><i class="sn" style="left:42%;animation-delay:-4s;animation-duration:7s"></i><i class="sn" style="left:63%;animation-delay:-2.5s"></i><i class="sn" style="left:84%;animation-delay:-5.5s;animation-duration:8s"></i>`;
+/** 크리스마스 알림 장식: 오른쪽 위 오너먼트 하나 (shared/ornament.ts) */
+const XMAS_DECOR = hollySvg({ size: 58, className: 'deco', id: 'xh' });
 
 function shellHtml(theme: ThemeId): string {
   const st = loadSettings();
@@ -85,24 +80,24 @@ ${tones}
 .x{position:absolute;z-index:2;top:8px;right:8px;width:22px;height:22px;border-radius:6px;border:0;background:transparent;color:${t.faint};
   display:flex;align-items:center;justify-content:center;cursor:pointer}
 .x:hover{background:${t.cardHover};color:${t.ink}}
-.life{position:absolute;left:0;bottom:0;height:2px;background:var(--tone);opacity:.5;width:100%;transform-origin:left}
+/* 남은 시간 게이지: 다 줄면 닫힌다. 마우스를 올리면 멈춘다 */
+.gauge{position:absolute;left:16px;right:16px;bottom:7px;height:3px;border-radius:3px;background:${t.cardHover};overflow:hidden}
+.life{height:100%;border-radius:3px;background:var(--tone);width:100%;transform-origin:left}
 .card.on .life{animation:life ${LIFETIME_MS}ms linear forwards}
 .card:hover .life{animation-play-state:paused}
 @keyframes in{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
 @keyframes life{to{transform:scaleX(0)}}
 ${
   xmas
-    ? `/* 크리스마스: 짙은 초록 위 은은한 금빛 테두리, 사탕 줄무늬 막대, 오른쪽 위 호랑가시 가지와 내리는 눈 */
-.card{background:radial-gradient(120% 140% at 100% 0%,#1a3526 0%,${t.card} 55%);border-color:#3b5a3c;
-  box-shadow:0 10px 30px rgba(0,0,0,.6),inset 0 0 0 1px rgba(233,196,106,.08)}
+    ? `/* 크리스마스: 기본처럼 검은 카드, 은은한 금빛 테두리, 사탕 줄무늬 막대, 오른쪽 위 오너먼트 */
+.card{border-color:#3d3a33;box-shadow:0 10px 30px rgba(0,0,0,.6),inset 0 0 0 1px rgba(233,196,106,.06)}
 .card:hover{border-color:#6d6a3e}
 .bar{width:4px;background:repeating-linear-gradient(-45deg,var(--tone) 0 5px,#f6f0e1 5px 8px)}
 .card[data-tone="soon"] .bar,.card[data-tone="review"] .bar{background:linear-gradient(180deg,#f3dc95,var(--tone))}
 .title{font-weight:400;font-size:15.5px}
 .label{font-weight:500}
-.deco{position:absolute;top:0;right:26px;pointer-events:none;opacity:.9}
-.sn{position:absolute;top:-6px;width:3px;height:3px;border-radius:50%;background:#fff;opacity:0;pointer-events:none;animation:snow 6s linear infinite}
-@keyframes snow{0%{transform:translateY(0);opacity:0}15%{opacity:.55}100%{transform:translate(-10px,118px);opacity:0}}`
+.body{padding-right:74px}
+.deco{position:absolute;top:4px;right:30px;pointer-events:none}`
     : ''
 }
 </style></head><body>
@@ -115,7 +110,7 @@ ${
     <div class="sub" id="sub"></div>
   </div>
   <button class="x" id="x" aria-label="닫기"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
-  <div class="life" id="life"></div>
+  <div class="gauge"><div class="life" id="life"></div></div>
 </div>
 <script>
   const go = (a) => { location.href = 'notify://' + a; };

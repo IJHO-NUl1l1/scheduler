@@ -24,8 +24,8 @@ import {
   toDateString,
   toMonthString,
   updateTask,
+  setMemo,
   yearlyPath,
-  type Priority,
   renderDay,
   renderGoalsFor,
   renderItem,
@@ -63,7 +63,6 @@ export interface ServerOptions {
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD');
 const time = z.string().regex(/^\d{1,2}:\d{2}$/, 'HH:mm');
-const priority = z.enum(['highest', 'high', 'medium', 'low', 'lowest']);
 const ref = z.string().min(1).describe('조회 결과에 나온 ref 값 (🆔 또는 파일#L줄)');
 
 const text = (s: string): CallToolResult => ({ content: [{ type: 'text', text: s }] });
@@ -197,7 +196,6 @@ export function createServer(vault: Vault, opts: ServerOptions = {}): McpServer 
         status: z.enum(['open', 'done', 'all']).optional().describe('기본 open'),
         dueBefore: date.optional(),
         dueAfter: date.optional(),
-        priority: priority.optional(),
         from: date.optional().describe('Daily 날짜 범위 시작'),
         to: date.optional(),
         tag: z.string().optional(),
@@ -227,7 +225,6 @@ export function createServer(vault: Vault, opts: ServerOptions = {}): McpServer 
         end: time.optional(),
         due: date.optional(),
         scheduled: date.optional(),
-        priority: priority.optional(),
         parentRef: ref.optional(),
       },
       annotations: WRITE,
@@ -246,7 +243,6 @@ export function createServer(vault: Vault, opts: ServerOptions = {}): McpServer 
     start: time.optional(),
     end: time.optional(),
     due: date.optional(),
-    priority: priority.optional(),
     event: z.boolean().optional().describe('true면 체크박스 없는 일정 (date 필요)'),
   });
 
@@ -304,25 +300,25 @@ export function createServer(vault: Vault, opts: ServerOptions = {}): McpServer 
     'update_task',
     {
       title: '할 일 수정',
-      description: '내용, 마감, 예정일, 우선순위 수정. null을 주면 그 값을 지운다.',
+      description: '내용, 마감, 예정일, 메모 수정. null을 주면 그 값을 지운다. 메모는 항목 아래에 붙는 글(풀이 링크·참고 등)이고, 주면 메모 전체가 바뀐다.',
       inputSchema: {
         ref,
         text: z.string().min(1).optional(),
         due: date.nullable().optional(),
         scheduled: date.nullable().optional(),
-        priority: priority.nullable().optional(),
+        memo: z.string().nullable().optional(),
       },
       annotations: WRITE,
     },
-    ({ ref: r, ...patch }) =>
+    ({ ref: r, memo, ...patch }) =>
       run(async () => {
         const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)) as {
           text?: string;
           due?: string | null;
           scheduled?: string | null;
-          priority?: Priority | null;
         };
-        const item = await updateTask(vault, r, clean);
+        const updated = Object.keys(clean).length || memo === undefined ? await updateTask(vault, r, clean) : null;
+        const item = memo !== undefined ? await setMemo(vault, updated?.ref ?? r, memo) : updated!;
         return `수정함: ${renderItem(item, { showFile: true }).slice(2)}`;
       }),
   );
@@ -430,7 +426,6 @@ export function createServer(vault: Vault, opts: ServerOptions = {}): McpServer 
     tags: z.array(tag).optional().describe('제목 태그 (색). 아래 항목이 물려받는다'),
     target: z.string().regex(/^\d{4}-\d{2}(-\d{2})?$/).nullable().optional().describe('목표 시기 YYYY-MM, null이면 지움'),
     source: z.string().nullable().optional().describe('출처 링크'),
-    cadence: z.string().nullable().optional().describe('자동 꺼내기 규칙. 예: "1/day 평일", "2/day 월수금", "1/day"(매일)'),
     template: z.array(z.string().min(1)).nullable().optional().describe('꺼낼 때 같이 만들 하위 할 일. 예: ["문제 풀기", "velog 작성"]'),
     goal: z.string().nullable().optional().describe('연결할 연·월 목표 ref'),
   };
@@ -512,7 +507,7 @@ export function createServer(vault: Vault, opts: ServerOptions = {}): McpServer 
     'update_roadmap_section',
     {
       title: '로드맵 섹션 수정',
-      description: '섹션의 kind·태그·순서·상태 수정. status: active(자동 꺼내기 동작) / paused / someday.',
+      description: '섹션의 kind·태그·순서·상태 수정. status: active / paused / someday.',
       inputSchema: {
         name: z.string().min(1),
         kind: sectionKind.optional(),
@@ -548,13 +543,12 @@ export function createServer(vault: Vault, opts: ServerOptions = {}): McpServer 
     'update_roadmap_heading',
     {
       title: '대제목·소제목 수정',
-      description: '제목의 이름·태그·목표 시기·보류·출처·꺼내기 규칙·하위 템플릿·목표 연결 수정. null이면 그 값을 지운다.',
+      description: '제목의 이름·태그·목표 시기·출처·하위 템플릿·목표 연결 수정. null이면 그 값을 지운다.',
       inputSchema: {
         section: z.string().min(1),
         heading: z.string().min(1).describe('대제목 이름'),
         subheading: z.string().optional().describe('소제목을 고칠 때 그 이름'),
         name: z.string().optional().describe('새 이름'),
-        paused: z.boolean().optional(),
         ...headingFields,
       },
       annotations: WRITE,
@@ -642,7 +636,7 @@ export function createServer(vault: Vault, opts: ServerOptions = {}): McpServer 
       description:
         '로드맵 항목을 그날 할 일로 꺼낸다. ref를 주면 그 항목 하나를 date(없으면 오늘)에. ' +
         'section(+heading/subheading)을 주면 아직 안 꺼낸 항목을 위에서부터 from부터 하루 perDay개씩, days 요일에만 배치한다 ' +
-        '(days가 없으면 제목의 꺼내기 규칙, 그것도 없으면 매일). 꺼낸 할 일에는 태그와 하위 템플릿이 붙고, 완료하면 원본도 완료된다.',
+        '(days가 없으면 매일). 꺼낸 할 일에는 태그와 하위 템플릿이 붙고, 완료하면 원본도 완료된다.',
       inputSchema: {
         ref: ref.optional(),
         date: date.optional(),

@@ -33,10 +33,6 @@ export interface Settings {
   theme: ThemeId;
   /** 글꼴 (테마와 별개) */
   font: FontId;
-  /** 로드맵 자동 꺼내기 하루 최대 개수 (0 = 끔, 99 = 제한 없음) */
-  autoPullCap: number;
-  /** 볼트 폴더 → 자동 꺼내기를 마지막으로 한 날짜 (하루 한 번) */
-  autoPullDone: Record<string, string>;
   catTint: CatTint;
 }
 
@@ -54,8 +50,6 @@ const DEFAULTS: Settings = {
   weatherCity: '서울',
   theme: 'default',
   font: 'pretendard',
-  autoPullCap: 3,
-  autoPullDone: {},
   catTint: 'light',
 };
 

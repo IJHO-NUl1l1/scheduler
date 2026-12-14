@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { VaultError, autoPull, toDateString, type Vault } from '@scheduler/core';
+import { VaultError, type Vault } from '@scheduler/core';
 import { CH, type AppState, type ChatMode, type Ops, type Prefs, type Queries, type VaultChange } from '../shared/api';
 import { getWeather, setWeatherCity } from './weather';
 import { makeOps, makeQueries } from './handlers';
@@ -63,30 +63,6 @@ function openVault(dir: string): void {
   chat.reset('다른 폴더를 열어서 새 대화');
   void alerts.tick();
   send(CH.vaultOpened, null);
-  void autoPullToday();
-}
-
-/**
- * 로드맵 꺼내기 규칙(📥) 자동 실행: 볼트마다 하루 한 번 (docs/vault-format.md "꺼내기").
- * 앱을 켤 때·볼트를 열 때·절전에서 깰 때, 그리고 날짜가 바뀌는 것을 10분마다 확인한다.
- * 쓴 파일은 감시로 화면에 반영된다. 되돌리기 기록은 남기지 않는다 (사용자가 한 작업이 아님).
- */
-let autoPulling = false;
-async function autoPullToday(): Promise<void> {
-  const v = planner.vault;
-  const s = loadSettings();
-  if (!v || autoPulling || !s.autoPullCap) return;
-  const today = toDateString(new Date());
-  if (s.autoPullDone[v.root] === today) return;
-  autoPulling = true;
-  try {
-    await planner.exclusive(() => autoPull(v, today, s.autoPullCap >= 99 ? undefined : s.autoPullCap));
-    saveSettings({ autoPullDone: { ...loadSettings().autoPullDone, [v.root]: today } });
-  } catch (e) {
-    console.error('[auto pull]', e);
-  } finally {
-    autoPulling = false;
-  }
 }
 
 const accountOf = (user: { id: string; email?: string }) => (user.email ?? user.id).toLowerCase();
@@ -334,7 +310,7 @@ function registerIpc(): void {
   });
   const prefs = (): Prefs => {
     const s = loadSettings();
-    return { clockStyle: s.clockStyle, theme: s.theme, font: s.font, weatherCity: s.weatherCity, dayStart: s.dayStart, dayEnd: s.dayEnd, autoPullCap: s.autoPullCap, catTint: s.catTint };
+    return { clockStyle: s.clockStyle, theme: s.theme, font: s.font, weatherCity: s.weatherCity, dayStart: s.dayStart, dayEnd: s.dayEnd, catTint: s.catTint };
   };
   handle(CH.getPrefs, prefs);
   handle(CH.setPrefs, (patch: Partial<Prefs>) => {
@@ -344,12 +320,6 @@ function registerIpc(): void {
     if (patch.theme) win?.setBackgroundColor(NATIVE_THEMES[patch.theme].bg);
     // 알림 창을 바뀐 테마·글꼴로 미리 다시 만들어 둔다
     if (patch.theme || patch.font) alerts.warm();
-    // 자동 꺼내기를 켜거나 늘리면 오늘 것을 다시 확인
-    if (patch.autoPullCap !== undefined) {
-      const v = planner.vault;
-      if (v) saveSettings({ autoPullDone: { ...loadSettings().autoPullDone, [v.root]: '' } });
-      void autoPullToday();
-    }
     return prefs();
   });
   handle(CH.getWeather, (force?: boolean) => getWeather(force));
@@ -441,9 +411,7 @@ void acquireSingleInstance().then((gotLock) => {
     });
     powerMonitor.on('resume', () => {
       void sync?.engine.sync();
-      void autoPullToday();
     });
-    setInterval(() => void autoPullToday(), 10 * 60_000);
     registerIpc();
     const s = loadSettings();
     // 개발용: PLANNER_VAULT가 있으면 저장된 설정 대신 그 볼트를 연다 (설정에는 저장하지 않음)
@@ -460,7 +428,6 @@ void acquireSingleInstance().then((gotLock) => {
       }
     }
     void updateSync();
-    void autoPullToday();
     chat.checkInstall();
     createWindow();
     createTray();

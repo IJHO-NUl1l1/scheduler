@@ -25,6 +25,8 @@ export interface ItemData {
   section: string;
   parent_id: string | null;
   sort_key: string;
+  /** 항목 아래 들여쓴 메모 (memo.ts). 예전 앱은 이 열을 모른다 */
+  memo?: string | null;
 }
 
 /** day_notes 행의 내용. 파일에서 항목이 아닌 부분 */
@@ -61,6 +63,7 @@ export const ITEM_GROUPS = {
   dates: ['due', 'scheduled', 'start_date', 'created_on'],
   time: ['kind', 'time_start', 'time_end'],
   place: ['scope', 'scope_key', 'section', 'parent_id', 'sort_key'],
+  memo: ['memo'],
   deleted: ['deleted'],
 } as const satisfies Groups;
 

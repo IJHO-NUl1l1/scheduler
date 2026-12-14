@@ -1,4 +1,5 @@
-import type { Item, ParsedLine, Priority } from './model.js';
+import type { Item, ParsedLine, TimeRange } from './model.js';
+import { memoLength, memoLines } from './memo.js';
 import { isDateString, isMonthString, isYearString } from './dates.js';
 import { generateId } from './ids.js';
 import { formatLine, isValidTime, normalizeTime } from './parse/line.js';
@@ -64,7 +65,6 @@ export interface AddTaskInput {
   end?: string;
   due?: string;
   scheduled?: string;
-  priority?: Priority;
   /** 하위 항목으로 넣을 부모의 ref. 있으면 date는 무시하고 부모 파일에 넣는다 */
   parentRef?: string;
 }
@@ -81,7 +81,6 @@ export interface UpdateTaskPatch {
   text?: string;
   due?: string | null;
   scheduled?: string | null;
-  priority?: Priority | null;
 }
 
 function fail(msg: string): never {
@@ -169,7 +168,6 @@ function newTaskLine(input: Omit<AddTaskInput, 'parentRef' | 'date'>, id: string
   if (t.start) p.time = t.end ? { start: t.start, end: t.end } : { start: t.start };
   if (input.due) p.due = input.due;
   if (input.scheduled) p.scheduled = input.scheduled;
-  if (input.priority) p.priority = input.priority;
   return formatLine(p);
 }
 
@@ -233,10 +231,6 @@ export async function updateTask(vault: Vault, ref: string, patch: UpdateTaskPat
     if (patch.scheduled !== undefined) {
       if (patch.scheduled) p.scheduled = patch.scheduled;
       else delete p.scheduled;
-    }
-    if (patch.priority !== undefined) {
-      if (patch.priority) p.priority = patch.priority;
-      else delete p.priority;
     }
     return p;
   });
@@ -462,8 +456,14 @@ export async function deleteTask(vault: Vault, ref: string): Promise<void> {
  * 종류 바꾸기: 할 일(체크박스) ↔ 일정(체크박스 없음, 시간 필요) ↔ 종일 일정.
  * 일정으로 바꾸는데 시간이 없으면 종일 일정이 된다.
  */
-export async function setKind(vault: Vault, ref: string, kind: 'task' | 'event' | 'allday'): Promise<Item> {
+/**
+ * 종류 바꾸기. 일정(event)은 시간이 있어야 하므로, 시간이 없는 항목은 at을 시간으로 넣는다.
+ * at도 없으면 종일 일정이 된다.
+ */
+export async function setKind(vault: Vault, ref: string, kind: 'task' | 'event' | 'allday', at?: TimeRange): Promise<Item> {
+  const t = at ? checkTimes(at.start, at.end) : undefined;
   return mutateLine(vault, ref, (p) => {
+    if (kind === 'event' && !p.time && t?.start) p.time = t.end ? { start: t.start, end: t.end } : { start: t.start };
     if (kind === 'task') {
       p.kind = 'task';
       p.status ??= ' ';
@@ -477,6 +477,18 @@ export async function setKind(vault: Vault, ref: string, kind: 'task' | 'event' 
     }
     return p;
   });
+}
+
+/** 항목 메모 정하기. 빈 글이면 메모를 지운다 (memo.ts) */
+export async function setMemo(vault: Vault, ref: string, memo: string | null): Promise<Item> {
+  const found = (await vault.findItem(ref)) ?? fail(`항목을 찾지 못함: ${ref}`);
+  const { item } = found;
+  const doc = await vault.modify(item.file, (d) => {
+    const it = d.items.find((i) => i.line === item.line && i.raw === item.raw) ?? fail('항목이 그 사이 바뀜. 다시 시도');
+    const n = memoLength(d.lines, it.line + 1, it.indent);
+    return replaceLines(d.lines, it.line + 1, it.line + 1 + n, memoLines(memo, it.indent));
+  });
+  return doc.items.find((i) => i.line === item.line) ?? fail('항목이 사라짐');
 }
 
 /** 연(YYYY) 또는 월(YYYY-MM) 목표 하나 추가 */

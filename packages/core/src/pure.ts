@@ -2,6 +2,7 @@
 export * from './model.js';
 export * from './dates.js';
 export * from './parse/line.js';
+export * from './memo.js';
 export * from './quickadd.js';
 export * from './time.js';
 export * from './holidays.js';

@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, readFile, readdir, rename, rm, utimes, writeFile } from
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import { Vault, addTask, completeTask, deleteTask, moveTask, reorderTask, setHeadline, updateTask } from '@scheduler/core';
+import { Vault, setMemo, addTask, completeTask, deleteTask, moveTask, reorderTask, setHeadline, updateTask } from '@scheduler/core';
 import { openDb, runAs } from '../../../supabase/tests/db';
 import { OfflineError, SyncEngine, type SyncRemote } from '../src/main/sync';
 
@@ -163,6 +163,19 @@ it('로드맵 파일은 통째로 오가고, 나중에 고친 쪽이 이기고, 
   await a.sync();
   await b.sync();
   expect(await b.vault.listWholeFiles()).toEqual(['Roadmap/_categories.md', 'Roadmap/공부.md', 'Roadmap/운동.md'].sort());
+});
+
+it('할 일 메모가 오가고, 메모를 고쳐도 하위 할 일은 그대로', async () => {
+  const a = await Pc.create({ [DAY]: day('- [ ] 07 Force 🆔 aaa111', '  - [ ] 초안 🆔 bbb222') });
+  const b = await Pc.create();
+  await setMemo(a.vault, 'aaa111', 'selfdestruct\n- 막힌 곳');
+  await a.sync();
+  await b.sync();
+  expect((await b.all())[DAY]).toBe('- [ ] 07 Force 🆔 aaa111\n  selfdestruct\n  \\- 막힌 곳\n  - [ ] 초안 🆔 bbb222');
+  await setMemo(b.vault, 'aaa111', null);
+  await b.sync();
+  await a.sync();
+  expect((await a.all())[DAY]).toBe('- [ ] 07 Force 🆔 aaa111\n  - [ ] 초안 🆔 bbb222');
 });
 
 it('앱이 꺼진 동안 고친 것을 켤 때 올린다', async () => {

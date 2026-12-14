@@ -13,7 +13,11 @@ import {
   VaultError,
   addGoal,
   setKind,
+  setMemo,
+  getDay,
 } from '../src/index.js';
+
+const DAY3 = 'Daily/2026-12-03.md';
 import { makeVault } from './helpers.js';
 
 const DAY = 'Daily/2026-11-24.md';
@@ -51,11 +55,11 @@ function changedLines(before: string, after: string): { removed: string[]; added
 describe('addTask', () => {
   it('없는 Daily 파일은 기본 내용으로 만든다', async () => {
     ctx = await makeVault();
-    const item = await addTask(ctx.vault, { text: '새 할 일', date: '2026-12-01', start: '9:00', end: '10:30', priority: 'high' });
+    const item = await addTask(ctx.vault, { text: '새 할 일', date: '2026-12-01', start: '9:00', end: '10:30' });
     expect(item.id).toMatch(/^[a-z0-9]{6}$/);
     expect(item.time).toEqual({ start: '09:00', end: '10:30' });
     expect(await ctx.read('Daily/2026-12-01.md')).toBe(
-      `---\ndate: 2026-12-01\n---\n## 할 일\n- [ ] 09:00-10:30 새 할 일 ⏫ 🆔 ${item.id}\n\n## 메모\n`,
+      `---\ndate: 2026-12-01\n---\n## 할 일\n- [ ] 09:00-10:30 새 할 일 🆔 ${item.id}\n\n## 메모\n`,
     );
   });
 
@@ -219,10 +223,10 @@ describe('줄 단위 수정', () => {
     expect(after.kind).toBe('allday');
   });
 
-  it('updateTask: 필드 추가·삭제', async () => {
+  it('updateTask: 필드 추가·삭제 (앱이 쓰지 않는 우선순위 기호는 보존)', async () => {
     ctx = await makeVault({ [DAY]: DAILY });
-    await updateTask(ctx.vault, 'k3f9a2', { due: null, priority: 'low', text: '학업계획서 완성' });
-    expect(await ctx.read(DAY)).toContain('- [ ] 학업계획서 완성 🔽 🆔 k3f9a2');
+    await updateTask(ctx.vault, 'k3f9a2', { due: null, text: '학업계획서 완성' });
+    expect(await ctx.read(DAY)).toContain('- [ ] 학업계획서 완성 ⏫ 🆔 k3f9a2');
   });
 
   it('일정은 완료 처리 불가', async () => {
@@ -305,6 +309,28 @@ describe('setGoals', () => {
   });
 });
 
+describe('메모', () => {
+  it('항목 아래 들여쓴 글을 메모로 읽고, 고치고, 지운다 (하위 할 일은 그대로)', async () => {
+    const day = '---\ndate: 2026-12-03\n---\n## 할 일\n- [ ] 부모 🆔 aaa111\n  옛 메모\n  - [ ] 자식 🆔 bbb222\n\n## 메모\n';
+    ctx = await makeVault({ [DAY3]: day });
+    expect((await getDay(ctx.vault, '2026-12-03')).items[0]!.memo).toBe('옛 메모');
+    const it = await setMemo(ctx.vault, 'aaa111', '첫 줄\n\n- 목록처럼 보이는 줄\n```코드');
+    expect(it.memo).toBe('첫 줄\n- 목록처럼 보이는 줄\n```코드');
+    expect(await ctx.read(DAY3)).toBe('---\ndate: 2026-12-03\n---\n## 할 일\n- [ ] 부모 🆔 aaa111\n  첫 줄\n  \\- 목록처럼 보이는 줄\n  \\```코드\n  - [ ] 자식 🆔 bbb222\n\n## 메모\n');
+    expect((await getDay(ctx.vault, '2026-12-03')).items.map((i) => i.text)).toEqual(['부모', '자식']);
+    await setMemo(ctx.vault, 'bbb222', '자식 메모');
+    expect(await ctx.read(DAY3)).toContain('  - [ ] 자식 🆔 bbb222\n    자식 메모\n');
+    await setMemo(ctx.vault, 'aaa111', '  ');
+    expect(await ctx.read(DAY3)).toContain('- [ ] 부모 🆔 aaa111\n  - [ ] 자식');
+  });
+
+  it('메모가 있는 할 일을 다른 날로 옮기면 메모도 같이 간다', async () => {
+    ctx = await makeVault({ [DAY3]: '---\ndate: 2026-12-03\n---\n## 할 일\n- [ ] 일 🆔 aaa111\n  메모\n\n## 메모\n' });
+    await moveTask(ctx.vault, 'aaa111', '2026-12-04');
+    expect((await getDay(ctx.vault, '2026-12-04')).items[0]!.memo).toBe('메모');
+  });
+});
+
 describe('setKind / addGoal', () => {
   it('할 일 ↔ 일정 ↔ 종일', async () => {
     ctx = await makeVault({ [DAY]: DAILY });
@@ -316,6 +342,13 @@ describe('setKind / addGoal', () => {
     const it = await setKind(ctx.vault, 'k3f9b0', 'event');
     expect(it.kind).toBe('allday');
     expect(await ctx.read(DAY)).toContain('  - 종일 자료 조사 🆔 k3f9b0');
+  });
+
+  it('시간 없는 할 일을 일정으로: 정해 준 시간이 있으면 그 시간의 일정', async () => {
+    ctx = await makeVault({ [DAY]: DAILY });
+    const it = await setKind(ctx.vault, 'k3f9b0', 'event', { start: '15:00', end: '16:00' });
+    expect(it.kind).toBe('event');
+    expect(await ctx.read(DAY)).toContain('  - 15:00-16:00 자료 조사 🆔 k3f9b0');
   });
 
   it('목표 추가 (파일 없으면 만듦)', async () => {

@@ -143,10 +143,3 @@ export function dayInfo(date: string): { holiday: string | null; tone: string } 
 /** 요일 머리글 색 (일요일 시작: 0=일 빨강, 6=토 파랑) */
 export const weekHeadTone = (i: number) => (i === 0 ? 'text-sun' : i === 6 ? 'text-sat' : 'text-faint');
 
-export const PRIORITY_LABEL: Record<string, string> = {
-  highest: 'Highest',
-  high: 'High',
-  medium: 'Medium',
-  low: 'Low',
-  lowest: 'Lowest',
-};

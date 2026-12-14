@@ -2,6 +2,7 @@ export * from './model.js';
 export * from './dates.js';
 export * from './ids.js';
 export * from './parse/line.js';
+export * from './memo.js';
 export * from './parse/document.js';
 export * from './write/edit.js';
 export * from './vault.js';

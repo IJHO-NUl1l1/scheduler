@@ -83,6 +83,12 @@ describe('병합', () => {
     expect(await row()).toMatchObject({ status: 'x', due: '2026-12-10' });
   });
 
+  it('메모는 따로 병합하고, 메모를 모르는 예전 앱이 고쳐도 남는다', async () => {
+    await push(A, [edit('aaa111', { memo: at(2) }, { memo: '풀이 링크' })]);
+    await push(A, [edit('aaa111', { content: at(3, PC2) }, { text: '예전 앱이 고침' })], PC2);
+    expect(await row()).toMatchObject({ text: '예전 앱이 고침', memo: '풀이 링크' });
+  });
+
   it('같은 묶음은 늦게 도착했어도 나중에 고친 값이 남는다', async () => {
     await push(A, [edit('aaa111', { content: at(5) }, { text: '나중' })]);
     const r = await push(A, [edit('aaa111', { content: at(3, PC2) }, { text: '먼저' })], PC2);

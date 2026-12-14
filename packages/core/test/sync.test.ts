@@ -114,6 +114,19 @@ describe('항목 쓰기', () => {
     expect(out.join('\n').trim()).toBe('## 할 일\n- [ ] 10:00-11:00 회의 준비 #업무 ⏫ 📅 2026-12-05 🆔 aaa111\n  딸린 글');
   });
 
+  it('메모: 읽고, 바뀐 메모만 고치고, 메모 열이 없는 행은 파일 메모를 그대로 둔다', () => {
+    const doc = parse(SAMPLE);
+    const rows = readItems(doc);
+    expect(rows.find((r) => r.id === 'aaa111')!.memo).toBe('딸린 글');
+    const out = writeItems(doc, rows.map((r) => (r.id === 'aaa111' ? { ...r, memo: '새 메모\n둘째 줄' } : r.id === 'ddd444' ? { ...r, memo: '통화 메모' } : r)));
+    expect(out.join('\n')).toContain('회의 준비 #업무 ⏫ 📅 2026-12-05 🆔 aaa111\n  새 메모\n  둘째 줄\n  - [x] 자료');
+    expect(out.join('\n')).toContain('- 14:00 통화 🆔 ddd444\n  통화 메모\n* 종일');
+    const old = rows.map(({ memo: _m, ...r }) => r as ItemData);
+    expect(writeItems(doc, old)).toEqual(doc.lines);
+    const cleared = writeItems(doc, rows.map((r) => (r.id === 'aaa111' ? { ...r, memo: null } : r)));
+    expect(cleared.join('\n')).not.toContain('딸린 글');
+  });
+
   it('서로 부모가 되거나 부모가 없는 항목도 사라지지 않는다', () => {
     const rows = readItems(parse(SAMPLE)).map((r) => ({ ...r, parent_id: { aaa111: 'bbb222', bbb222: 'aaa111', ccc333: '없음' }[r.id] ?? null }));
     const out = writeItems(parse('', DAY), rows);

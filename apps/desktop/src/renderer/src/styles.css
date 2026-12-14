@@ -54,17 +54,17 @@
 
 /*
  * 크리스마스 테마. 기본 테마의 토큰을 통째로 다시 정의한다.
- * 짙은 초록 바탕, 강조는 빨강, 완료는 초록, 지금·곧·장식은 금색. 경고(지난 할 일)는 강조와 겹치지 않게 주황.
+ * 기본 테마와 같은 검정 바탕, 강조는 빨강, 완료는 초록, 지금·곧·장식은 금색. 경고(지난 할 일)는 강조와 겹치지 않게 주황.
  */
 :root[data-theme='christmas'] {
-  --bg: #0a1510;
-  --surface: #0f1f17;
-  --surface-2: #14291e;
-  --hover: #1b3326;
+  --bg: #10100f;
+  --surface: #181716;
+  --surface-2: #201f1d;
+  --hover: #292825;
   --ink: #f6f0e1;
-  --muted: #b2bba8;
-  --faint: #6e7c6b;
-  --line: #1f3829;
+  --muted: #b5b3ae;
+  --faint: #78766f;
+  --line: #2d2c2a;
   --accent: #d6393f;
   --on-accent: #fff5ef;
   --now: #e9c46a;
@@ -76,10 +76,10 @@
   --sat: #8fb4f0;
   --gold: #e9c46a;
 
-  --sidebar: rgb(9 20 15 / 0.62);
-  --scrim: rgb(4 10 7 / 0.64);
-  --card-border: #22402f;
-  --card-glow: 0 0 0 1px rgb(233 196 106 / 0.04), 0 14px 34px -20px rgb(67 168 101 / 0.35);
+  --sidebar: rgb(15 15 14 / 0.62);
+  --scrim: rgb(0 0 0 / 0.6);
+  --card-border: #33322f;
+  --card-glow: 0 0 0 1px rgb(233 196 106 / 0.04), 0 14px 34px -20px rgb(0 0 0 / 0.5);
   /* 기록 잔디(완료율): 짙은 초록 → 초록 → 빨강, 모두 끝낸 날은 금별 (themes.tsx heatFull) */
   --goal-ring: var(--gold);
   --heat-0: rgb(255 255 255 / 0.05);
@@ -407,14 +407,10 @@ h3 {
 }
 :root[data-theme='christmas'] {
   --gauge-fill: #a5464a;
-  --gauge-track: #183126;
+  --gauge-track: #262523;
 }
 .gauge-track {
   background: var(--gauge-track);
-}
-.gauge-empty {
-  background: transparent;
-  border: 1px dashed var(--line);
 }
 .gauge-fill {
   background: var(--gauge-fill);
@@ -471,16 +467,16 @@ h3 {
   color: var(--on-accent);
 }
 :root[data-theme='christmas'] .chat-panel {
-  background: linear-gradient(180deg, #0d1c14 0, var(--bg) 240px);
+  background: linear-gradient(180deg, #151514 0, var(--bg) 240px);
 }
 :root[data-theme='christmas'] .chat-rule {
   background: linear-gradient(90deg, rgb(233 196 106 / 0.45), rgb(233 196 106 / 0.06));
 }
 :root[data-theme='christmas'] .chat-mode-on {
-  background: #1d3a2a;
+  background: #2d2c2a;
 }
 :root[data-theme='christmas'] .chat-suggest:hover {
-  background: #13281d;
+  background: #1f1e1c;
   border-color: rgb(233 196 106 / 0.35);
 }
 :root[data-theme='christmas'] .chat-user {
@@ -488,8 +484,8 @@ h3 {
   border-color: rgb(214 57 63 / 0.35);
 }
 :root[data-theme='christmas'] .chat-composer {
-  background: #0f2018;
-  border-color: #22402f;
+  background: #181817;
+  border-color: #33322f;
 }
 .chat-hero {
   background: var(--accent-soft);
@@ -506,12 +502,12 @@ h3 {
   border: 1px solid var(--line);
 }
 :root[data-theme='christmas'] .chat-avatar {
-  background: #13281d;
+  background: #1f1e1c;
   border-color: rgb(233 196 106 / 0.4);
 }
 :root[data-theme='christmas'] .chat-bot {
-  background: #10231a;
-  border-color: #22402f;
+  background: #1b1a18;
+  border-color: #33322f;
 }
 
 /*
@@ -612,36 +608,17 @@ h3 {
   background: var(--hover);
 }
 :root[data-theme='christmas'] .settings-panel {
-  background: #0f2118;
-  border-color: #2a4a34;
+  background: #191817;
+  border-color: #3c3b38;
 }
 :root[data-theme='christmas'] .settings-head {
   border-bottom: 0;
-}
-/* 머리줄 아래: 빨강 · 흰색 · 초록 가는 줄 (반짝임 없음) */
-:root[data-theme='christmas'] .settings-head::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 2px;
-  background: linear-gradient(90deg, #b8333a 0 33.3%, #efe9dc 33.3% 66.6%, #2f7a4b 66.6%);
-  opacity: 0.75;
 }
 :root[data-theme='christmas'] .settings-title {
   display: flex;
   align-items: center;
   gap: 7px;
   color: #f6f0e1;
-}
-/* 제목 앞 호랑가시 잎 두 장과 열매 (노란색은 가운데 작은 점 하나만) */
-:root[data-theme='christmas'] .settings-title::before {
-  content: '';
-  width: 18px;
-  height: 14px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 14'%3E%3Cpath d='M9 9C6 9 2 7 1 3c3 0 6 1 8 6z' fill='%232f7a4b'/%3E%3Cpath d='M9 9c3 0 7-2 8-6-3 0-6 1-8 6z' fill='%23277044'/%3E%3Ccircle cx='7.6' cy='10.4' r='2' fill='%23d6393f'/%3E%3Ccircle cx='10.4' cy='10.6' r='1.8' fill='%23b92f35'/%3E%3Ccircle cx='9' cy='8.6' r='1.3' fill='%23e9c46a'/%3E%3C/svg%3E")
-    no-repeat center / contain;
 }
 /* 항목 이름: 흰색 글씨 앞에 작은 빨간 점 */
 :root[data-theme='christmas'] .settings-label {
@@ -659,12 +636,12 @@ h3 {
   transform: rotate(45deg);
 }
 :root[data-theme='christmas'] .settings-opt {
-  border-color: #24432f;
-  background: #112619;
+  border-color: #363531;
+  background: #1d1c1a;
 }
 :root[data-theme='christmas'] .settings-opt:hover {
-  background: #163020;
-  border-color: #3a5e45;
+  background: #242422;
+  border-color: #4f4e49;
 }
 /* 고른 항목: 차분한 크랜베리 바탕 + 빨간 테두리 */
 :root[data-theme='christmas'] .settings-opt[data-on] {
@@ -672,8 +649,8 @@ h3 {
   background: #2a1517;
 }
 :root[data-theme='christmas'] .settings-tag {
-  border-color: #33553d;
-  color: #a9b5a3;
+  border-color: #474541;
+  color: #afaea9;
 }
 /* 작은 꼬리표에만 노란색 포인트 */
 :root[data-theme='christmas'] .settings-opt[data-on] .settings-tag {
@@ -681,7 +658,7 @@ h3 {
   color: var(--gold);
 }
 :root[data-theme='christmas'] .settings-switch {
-  background: #24432f;
+  background: #363531;
 }
 /* 작은 스위치: 빨강·흰색 사탕 줄무늬 */
 :root[data-theme='christmas'] .settings-opt[data-on] .settings-switch {
@@ -697,17 +674,17 @@ h3 {
   box-shadow: 0 0 0 1.5px #a82c33;
 }
 :root[data-theme='christmas'] .settings-btn {
-  background: #173322;
-  border: 1px solid #2a4a34;
+  background: #262624;
+  border: 1px solid #3c3b38;
   color: #e9e3d4;
 }
 :root[data-theme='christmas'] .settings-btn:hover {
-  background: #1d3d29;
+  background: #2f2e2b;
   border-color: #efe9dc;
 }
 :root[data-theme='christmas'] .settings-input {
-  background: #0b1912;
-  border: 1px solid #24432f;
+  background: #131211;
+  border: 1px solid #363531;
 }
 :root[data-theme='christmas'] .settings-input:focus {
   border-color: #c4353c;
@@ -755,6 +732,24 @@ h3 {
   color: var(--on-accent);
   font-weight: 600;
 }
+/* 편집 패널 스크롤: 스크롤바 자리를 늘 비워 두고(내용 폭이 바뀌지 않게) 가늘게 */
+.editor-scroll {
+  scrollbar-gutter: stable;
+}
+.editor-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.editor-scroll::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 3px;
+}
+.editor-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--faint);
+}
+.time-cell:disabled {
+  opacity: 0.25;
+  pointer-events: none;
+}
 .time-clear {
   color: var(--faint);
 }
@@ -763,33 +758,33 @@ h3 {
   color: var(--ink);
 }
 :root[data-theme='christmas'] .time-field {
-  background: #0b1912;
-  border-color: #24432f;
+  background: #131211;
+  border-color: #363531;
   color: #f6f0e1;
 }
 :root[data-theme='christmas'] .time-field:hover,
 :root[data-theme='christmas'] .time-field[data-open] {
-  background: #122619;
+  background: #1d1d1b;
   border-color: #c4353c;
 }
 :root[data-theme='christmas'] .time-field-icon {
   color: #e06a6f;
 }
 :root[data-theme='christmas'] .time-pop {
-  background: #10231a;
-  border-color: #2f5039;
+  background: #1b1a18;
+  border-color: #42413d;
 }
 :root[data-theme='christmas'] .time-pop-label {
   color: #e9e3d4;
 }
 :root[data-theme='christmas'] .time-pop-rule {
-  background: #24432f;
+  background: #363531;
 }
 :root[data-theme='christmas'] .time-cell {
-  color: #c9d1c2;
+  color: #cccbc7;
 }
 :root[data-theme='christmas'] .time-cell:hover {
-  background: #1b3326;
+  background: #292825;
   color: #fff;
 }
 :root[data-theme='christmas'] .time-cell[data-on] {
@@ -797,7 +792,7 @@ h3 {
   color: #fff;
 }
 :root[data-theme='christmas'] .time-clear:hover {
-  background: #1b3326;
+  background: #292825;
 }
 
 /* ── 카테고리 색 (할 일 줄) ──

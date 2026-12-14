@@ -25,7 +25,7 @@
 
 | 표 | 기본 키 | 열 |
 |---|---|---|
-| `items` | `user_id, id` | `id`(🆔), `kind`, `scope`(day/month/year/inbox), `scope_key`, `section`, `parent_id`, `sort_key`, `text`, `status`, `priority`, `time_start`, `time_end`, `due`, `scheduled`, `start_date`, `created_on`, `done_on`, `recurrence`, `extra`(안 씀, 모르는 기호는 `text`에 남는다), `origin`(만든 기기+시각), `source` |
+| `items` | `user_id, id` | `id`(🆔), `kind`, `scope`(day/month/year/inbox), `scope_key`, `section`, `parent_id`, `sort_key`, `memo`, `text`, `status`, `priority`, `time_start`, `time_end`, `due`, `scheduled`, `start_date`, `created_on`, `done_on`, `recurrence`, `extra`(안 씀, 모르는 기호는 `text`에 남는다), `origin`(만든 기기+시각), `source` |
 | `day_notes` | `user_id, scope, scope_key` | `headline`, `memo`, `extra_sections`, `frontmatter_extra` |
 | `files` | `user_id, path` | `path`(`Roadmap/….md`), `content`(파일 전체, 1MB까지) |
 | `devices` | `id` | `user_id`, `name`, `platform`, `last_seen`, `last_rev` (공통 열 없음) |
@@ -59,6 +59,7 @@ RLS: `user_id = auth.uid()`인 행만 읽기. `items`, `day_notes`, `files` 쓰�
 | `dates` | due, scheduled, start_date, created_on |
 | `time` | kind, time_start, time_end |
 | `place` | scope, scope_key, section, parent_id, sort_key |
+| `memo` | memo (항목 아래 들여쓴 글. 이 열을 모르는 예전 앱이 고쳐도 남는다) |
 | `deleted` | deleted |
 
 `day_notes`는 열마다 따로 비교한다. `files`는 `content`, `deleted` 두 묶음이라 양쪽에서 같은 파일을 고치면 나중에 고친 파일 전체가 남는다 (다른 파일끼리는 둘 다 반영). 삭제한 행은 `deleted`로 90일 보관하고, 삭제보다 나중에 고친 내용이 있으면 되살린다. HLC 형식은 `밀리초 13자리-카운터 4자리-기기 uuid`이고, 서버 시각보다 5분 넘게 빠르면 서버 시각으로 낮춘다.

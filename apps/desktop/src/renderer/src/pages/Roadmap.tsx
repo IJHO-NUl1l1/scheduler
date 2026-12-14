@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { categoryOf, formatCadence, parseCadence, type Category, type Item } from '@scheduler/core/pure';
+import { categoryOf, type Category, type Item } from '@scheduler/core/pure';
 import type { RoadmapEntry, RoadmapHeadingView, RoadmapSectionView, RoutineView } from '@scheduler/core';
 import { useStore } from '../store';
 import { PageBody, PageHeader } from '../components/Shell';
@@ -315,23 +315,6 @@ function SectionAdd({ section, right, onGroup }: { section: string; right?: Reac
   );
 }
 
-type GroupStatus = 'empty' | 'todo' | 'doing' | 'done' | 'paused';
-const STATUS_LABEL: Record<GroupStatus, string> = { empty: 'Empty', todo: 'Not started', doing: 'In progress', done: 'Done', paused: 'Paused' };
-const STATUS_CLS: Record<GroupStatus, string> = {
-  empty: 'text-faint',
-  todo: 'text-muted',
-  doing: 'bg-accent-soft text-accent',
-  done: 'bg-ok-soft text-ok',
-  paused: 'text-faint',
-};
-
-function statusOf(h: RoadmapHeadingView, done: number, total: number): GroupStatus {
-  if (h.paused) return 'paused';
-  if (!total) return 'empty';
-  if (done === total) return 'done';
-  return done ? 'doing' : 'todo';
-}
-
 /** 하위 그룹 박스: 접힘 = 한 줄 + 다음 할 일, 펼침 = 할 일(소제목은 작은 이름표) + 추가 줄 */
 function SubGroup({
   section,
@@ -353,7 +336,6 @@ function SubGroup({
   const items = byFilter(allItems(h), filter && h.tag === filter ? null : filter);
   const tasks = topTasks(items);
   const done = tasks.filter((i) => i.done).length;
-  const status = statusOf(h, done, tasks.length);
   const next = nextOf(items);
   const cat = categoryOf(h.tag, categories);
   const inSet = new Set(items.map((i) => i.ref));
@@ -362,7 +344,7 @@ function SubGroup({
   const lastSub = subs[subs.length - 1];
 
   return (
-    <div className={`rounded-lg border transition-colors ${open ? 'border-line bg-surface-2/40' : 'border-line/60 hover:border-line'} ${h.paused ? 'opacity-60' : ''}`}>
+    <div className={`rounded-lg border transition-colors ${open ? 'border-line bg-surface-2/40' : 'border-line/60 hover:border-line'}`}>
       <div role="button" tabIndex={0} onClick={onToggle} onKeyDown={(e) => e.key === 'Enter' && onToggle()} className="flex cursor-pointer items-start gap-2 px-2.5 py-2">
         <Icon name="right" size={11} strokeWidth={2.2} className={`mt-[4px] shrink-0 text-faint transition-transform ${open ? 'rotate-90' : ''}`} />
         <span className="mt-[5px] h-2 w-2 shrink-0 rounded-full" style={{ background: cat?.color ?? 'var(--color-faint)' }} />
@@ -370,7 +352,6 @@ function SubGroup({
           <span className="flex min-w-0 items-center gap-2">
             <EditableTitle value={h.name} onSave={(v) => op('updateHeading', section.name, h.name, null, { name: v })} className="text-[13.5px] font-medium text-ink" />
             {h.target && <span className="shrink-0 text-[11px] text-faint">{fmtTarget(h.target)}</span>}
-            <StatusChip status={status} onPause={(p) => op('updateHeading', section.name, h.name, null, { paused: p })} />
           </span>
           {!open && next && (
             <span className="mt-0.5 block truncate text-[12px] text-muted">
@@ -419,48 +400,6 @@ function SubGroup({
         </div>
       )}
     </div>
-  );
-}
-
-/** 상태 칩: 진행에 따라 자동(Not started·In progress·Done), 누르면 Paused로 바꾸거나 되돌리기 */
-function StatusChip({ status, onPause }: { status: GroupStatus; onPause: (paused: boolean) => Promise<unknown> }) {
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  if (status === 'empty') return null;
-  return (
-    <>
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          setAnchor(anchor ? null : e.currentTarget);
-        }}
-        className={`shrink-0 rounded px-1.5 py-px text-[10.5px] font-medium ${STATUS_CLS[status]} hover:brightness-125`}
-      >
-        {STATUS_LABEL[status]}
-      </button>
-      {anchor && (
-        <Popover anchor={anchor} onClose={() => setAnchor(null)} width={190}>
-          <div onClick={(e) => e.stopPropagation()} className="space-y-1">
-            <button
-              type="button"
-              data-on={status !== 'paused' ? '' : undefined}
-              onClick={() => void onPause(false).then(() => setAnchor(null))}
-              className="settings-opt block w-full rounded-md border px-2 py-1 text-left text-[12px]"
-            >
-              Auto <span className="text-faint">— 진행에 따라</span>
-            </button>
-            <button
-              type="button"
-              data-on={status === 'paused' ? '' : undefined}
-              onClick={() => void onPause(true).then(() => setAnchor(null))}
-              className="settings-opt block w-full rounded-md border px-2 py-1 text-left text-[12px]"
-            >
-              Paused <span className="text-faint">— 자동 꺼내기 멈춤</span>
-            </button>
-          </div>
-        </Popover>
-      )}
-    </>
   );
 }
 
@@ -555,7 +494,6 @@ function NewSection({ empty }: { empty: boolean }) {
   }
   return (
     <div className="rounded-xl border border-dashed border-line px-4 py-3">
-      {empty && <p className="mb-2 text-[12.5px] leading-relaxed text-muted">공부·운동처럼 큰 분류를 만들어요. Claude에게 링크를 주고 정리해 달라고 해도 돼요.</p>}
       <input
         autoFocus={!empty}
         value={name}
@@ -638,7 +576,6 @@ function CategoryEditor() {
             {categories.map((c) => (
               <CategoryRow key={c.tag} cat={c} />
             ))}
-            {!categories.length && <div className="py-1 text-faint">아직 없어요.</div>}
           </div>
           <div className="mt-3 flex items-center gap-1.5">
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" className="settings-input h-7 min-w-0 flex-1 rounded-md px-2 outline-none" />
@@ -678,18 +615,10 @@ function CategoryRow({ cat }: { cat: Category }) {
   );
 }
 
-const DAY_OPTS: [string, string][] = [
-  ['', 'Every day'],
-  ['평일', 'Weekdays'],
-  ['주말', 'Weekends'],
-];
-
 function HeadingSettings({ section, heading, sub, view }: { section: string; heading: string; sub: string | null; view: RoadmapHeadingView }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const { categories, op } = useStore();
   const save = (patch: Parameters<typeof op<'updateHeading'>>[4]) => op('updateHeading', section, heading, sub, patch);
-  const cad = view.meta.cadence;
-  const dayKey = !cad ? '' : cad.days.join() === '1,2,3,4,5' ? '평일' : cad.days.join() === '0,6' ? '주말' : cad.days.length ? 'custom' : '';
   const [tpl, setTpl] = useState(view.meta.template?.join(', ') ?? '');
   const [src, setSrc] = useState(view.meta.source ?? '');
   useEffect(() => {
@@ -722,36 +651,6 @@ function HeadingSettings({ section, heading, sub, view }: { section: string; hea
 
           <Field label="Target month">
             <input type="month" value={view.target?.slice(0, 7) ?? ''} onChange={(e) => void save({ target: e.target.value || null })} className="settings-input h-7 rounded-md px-2 outline-none" />
-          </Field>
-
-          <Field label="Auto schedule">
-            <div className="flex items-center gap-1.5">
-              <select
-                value={cad?.perDay ?? 0}
-                onChange={(e) => {
-                  const n = Number(e.target.value);
-                  void save({ cadence: n ? formatCadence({ perDay: n, days: cad?.days ?? [] }) : null });
-                }}
-                className="settings-input h-7 rounded-md px-1.5 outline-none"
-              >
-                <option value={0}>Off</option>
-                {[1, 2, 3].map((n) => (
-                  <option key={n} value={n}>
-                    {n}/day
-                  </option>
-                ))}
-              </select>
-              {cad && (
-                <select value={dayKey} onChange={(e) => void save({ cadence: formatCadence(parseCadence(`${cad.perDay}/day ${e.target.value}`) ?? cad) })} className="settings-input h-7 rounded-md px-1.5 outline-none">
-                  {DAY_OPTS.map(([v, l]) => (
-                    <option key={v} value={v}>
-                      {l}
-                    </option>
-                  ))}
-                  {dayKey === 'custom' && <option value="custom">{formatCadence(cad).replace(/^\d+\/day /, '')}</option>}
-                </select>
-              )}
-            </div>
           </Field>
 
           <Field label="Subtasks when scheduled">

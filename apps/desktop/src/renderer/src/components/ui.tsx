@@ -72,16 +72,6 @@ export function Progress({ value, className = '', tone = 'accent' }: { value: nu
   );
 }
 
-export function Empty({ children }: { children: ReactNode }) {
-  const art = useTheme().emptyArt;
-  return (
-    <p className="py-3 text-[13px] text-faint">
-      {art}
-      {children}
-    </p>
-  );
-}
-
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return (
     <div className="inline-flex rounded-lg bg-surface-2 p-0.5 text-[12px]">

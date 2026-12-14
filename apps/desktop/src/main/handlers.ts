@@ -17,6 +17,7 @@ import {
   parseQuickAdd,
   setHeadline,
   setKind,
+  setMemo,
   setTaskTime,
   toDateString,
   updateTask,
@@ -123,7 +124,6 @@ export function makeOps(planner: PlannerService) {
         if (q.start) input.start = q.start;
         if (q.end) input.end = q.end;
         if (q.due) input.due = q.due;
-        if (q.priority) input.priority = q.priority;
         return addTask(vault, input);
       });
       return { message: `추가함 · ${whereLabel(r.value)} · ${label(r.value)}`, item: r.value, ...(r.undoId ? { undoId: r.undoId } : {}) };
@@ -149,10 +149,14 @@ export function makeOps(planner: PlannerService) {
       const msg = start ? `시간 변경 · ${label(r.value)}` : `시간 뺌 · ${r.value.text}`;
       return { message: msg, item: r.value, ...(r.undoId ? { undoId: r.undoId } : {}) };
     },
-    setKind: async (ref, kind) => {
-      const r = await planner.run((vault) => setKind(vault, ref, kind));
+    setKind: async (ref, kind, at) => {
+      const r = await planner.run((vault) => setKind(vault, ref, kind, at));
       const name = { task: '할 일', event: '일정', allday: '종일 일정' }[r.value.kind as 'task'] ?? '';
       return { message: `${name}(으)로 바꿈 · ${r.value.text}`, item: r.value, ...(r.undoId ? { undoId: r.undoId } : {}) };
+    },
+    setMemo: async (ref, memo) => {
+      const r = await planner.run((vault) => setMemo(vault, ref, memo));
+      return { message: `메모 ${r.value.memo ? '저장' : '지움'} · ${label(r.value)}`, item: r.value, ...(r.undoId ? { undoId: r.undoId } : {}) };
     },
     complete: async (ref, done) => {
       const r = await planner.run(async (vault) => {

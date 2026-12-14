@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { Priority } from '@scheduler/core/pure';
+import { normalizeMemo } from '@scheduler/core/pure';
 import { useStore } from '../store';
 import { addDaysStr, fmtShortDate, todayStr } from '../lib';
 import { Icon, IconButton, Segmented } from './ui';
@@ -14,15 +14,27 @@ export function Editor() {
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
   const [sub, setSub] = useState('');
+  // 하위 할 일 입력 칸은 + Add subtask를 눌러야 열린다
+  const [subOpen, setSubOpen] = useState(false);
+  const [memo, setMemo] = useState('');
 
   useEffect(() => {
     setText(item?.text ?? '');
     setStart(item?.time?.start ?? '');
     setEnd(item?.time?.end ?? '');
-  }, [item?.ref, item?.text, item?.time?.start, item?.time?.end]);
+    setMemo(item?.memo ?? '');
+  }, [item?.ref, item?.text, item?.time?.start, item?.time?.end, item?.memo]);
+  useEffect(() => {
+    setSubOpen(false);
+    setSub('');
+  }, [item?.ref]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && edit(null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      flush.current();
+      edit(null);
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [edit]);
@@ -32,7 +44,7 @@ export function Editor() {
   const panel = useRef<HTMLElement>(null);
   const flush = useRef<() => void>(() => {});
   // 같은 값을 두 번 보내지 않게 (직접 저장 뒤 blur가 또 오는 경우). 항목이 바뀌면 비운다
-  const sent = useRef<{ ref?: string; text?: string; time?: string }>({});
+  const sent = useRef<{ ref?: string; text?: string; time?: string; memo?: string }>({});
   if (sent.current.ref !== item?.ref) sent.current = { ref: item?.ref };
   const open = !!item;
   useEffect(() => {
@@ -78,8 +90,22 @@ export function Editor() {
     sent.current.time = `${s}-${e}`;
     void op('setTime', ref, s, e || undefined);
   };
+  const saveMemo = () => {
+    const m = normalizeMemo(memo);
+    if (m === (item.memo ?? null) || sent.current.memo === (m ?? '')) return;
+    sent.current.memo = m ?? '';
+    void op('setMemo', ref, m);
+  };
+  /** 시간 없는 항목을 일정으로: 오늘이면 다음 정시, 아니면 09:00부터 1시간 */
+  const eventTime = () => {
+    const now = new Date();
+    const h = item.fileDate && item.fileDate !== today ? 9 : Math.min(now.getHours() + 1, 23);
+    const hh = (n: number) => `${String(n).padStart(2, '0')}:00`;
+    return h < 23 ? { start: hh(h), end: hh(h + 1) } : { start: hh(h) };
+  };
   flush.current = () => {
     saveText();
+    saveMemo();
     if (start !== (item.time?.start ?? '') || end !== (item.time?.end ?? '')) saveTime(start, end);
   };
 
@@ -91,7 +117,7 @@ export function Editor() {
         <IconButton icon="close" title="Close (Esc)" onClick={() => edit(null)} className="ml-auto" />
       </header>
 
-      <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4">
+      <div className="editor-scroll flex-1 space-y-5 overflow-y-auto py-4 pr-2.5 pl-4">
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -115,7 +141,7 @@ export function Editor() {
                 ['event', 'Event'],
                 ['allday', 'All day'],
               ]}
-              onChange={(k) => k !== item.kind && void op('setKind', ref, k)}
+              onChange={(k) => k !== item.kind && void op('setKind', ref, k, k === 'event' && !item.time ? eventTime() : undefined)}
             />
             <p className="mt-1 text-[11px] text-faint">일정은 체크 없이 시간이 지나면 끝나요 (회의 등)</p>
           </Field>
@@ -123,25 +149,29 @@ export function Editor() {
 
         {item.kind === 'task' && (
           <Field label="Status">
-            <button
-              type="button"
-              onClick={() => void op('complete', ref, !item.done)}
-              className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-[13px] ${item.done ? 'bg-ok-soft text-ok' : 'bg-surface-2 text-ink hover:bg-hover'}`}
-            >
-              <Icon name="check" size={14} />
-              {item.done ? `Done${item.doneDate ? ` · ${fmtShortDate(item.doneDate, today)}` : ''}` : 'Mark as done'}
-            </button>
+            <div className="flex items-center gap-2">
+              <Segmented
+                value={item.done ? 'done' : 'todo'}
+                options={[
+                  ['todo', 'To do'],
+                  ['done', 'Done'],
+                ]}
+                onChange={(v) => (v === 'done') !== item.done && void op('complete', ref, v === 'done')}
+              />
+              {item.done && item.doneDate && <span className="text-[11px] text-faint">{fmtShortDate(item.doneDate, today)}</span>}
+            </div>
           </Field>
         )}
 
         {!isGoal && !routine && !routineInstance && (
           <Field label={roadmapItem ? 'Schedule' : 'Date'}>
-            <div className="flex flex-wrap items-center gap-1.5">
+            {/* 한 줄 고정: 스크롤바가 생겨도 Inbox가 아래로 내려가지 않게 날짜 칸이 줄어든다 */}
+            <div className="flex items-center gap-1.5">
               <input
                 type="date"
                 value={where ?? ''}
                 onChange={(e) => e.target.value && e.target.value !== where && void op('move', ref, e.target.value)}
-                className="rounded-lg bg-surface-2 px-2.5 py-1.5 text-[13px] outline-none"
+                className="min-w-0 flex-1 rounded-lg bg-surface-2 px-2.5 py-1.5 text-[13px] outline-none"
               />
               <Pill active={where === today} onClick={() => void op('move', ref, today)}>Today</Pill>
               <Pill active={where === addDaysStr(today, 1)} onClick={() => void op('move', ref, addDaysStr(today, 1))}>Tomorrow</Pill>
@@ -197,38 +227,46 @@ export function Editor() {
           </Field>
         )}
 
-        {item.kind === 'task' && (
-          <Field label="Priority">
-            <Segmented<Priority | 'none'>
-              value={item.priority ?? 'none'}
-              options={[
-                ['none', 'None'],
-                ['low', 'Low'],
-                ['medium', 'Medium'],
-                ['high', 'High'],
-                ['highest', 'Highest'],
-              ]}
-              onChange={(p) => void op('update', ref, { priority: p === 'none' ? null : p })}
-            />
-          </Field>
+        {item.kind === 'task' && !isGoal && (
+          <div>
+            {subOpen ? (
+              <input
+                autoFocus
+                value={sub}
+                onChange={(e) => setSub(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.stopPropagation();
+                    setSubOpen(false);
+                    setSub('');
+                  }
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing && sub.trim()) {
+                    void op('addTask', { text: sub.trim(), parentRef: ref });
+                    setSub('');
+                  }
+                }}
+                onBlur={() => !sub.trim() && setSubOpen(false)}
+                placeholder="Subtask · Enter to add"
+                className="w-full rounded-lg bg-surface-2 px-3 py-1.5 text-[13px] outline-none placeholder:text-faint focus:bg-hover"
+              />
+            ) : (
+              <button type="button" onClick={() => setSubOpen(true)} className="-ml-1 flex items-center gap-1.5 rounded-md px-1 py-1 text-[12.5px] text-muted hover:text-ink">
+                <Icon name="plus" size={14} /> Add subtask
+              </button>
+            )}
+          </div>
         )}
 
-        {item.kind === 'task' && !isGoal && (
-          <Field label="Add subtask">
-            <input
-              value={sub}
-              onChange={(e) => setSub(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.nativeEvent.isComposing && sub.trim()) {
-                  void op('addTask', { text: sub.trim(), parentRef: ref });
-                  setSub('');
-                }
-              }}
-              placeholder="Type and press Enter"
-              className="w-full rounded-lg bg-surface-2 px-3 py-1.5 text-[13px] outline-none placeholder:text-faint focus:bg-hover"
-            />
-          </Field>
-        )}
+        <Field label="Memo">
+          <textarea
+            value={memo}
+            onChange={(e) => setMemo(e.target.value)}
+            onBlur={saveMemo}
+            rows={4}
+            placeholder="Notes, links…"
+            className="w-full resize-y rounded-lg bg-surface-2 px-3 py-2 text-[13px] leading-relaxed outline-none placeholder:text-faint focus:bg-hover"
+          />
+        </Field>
       </div>
 
       <footer className="flex items-center gap-2 border-t border-line px-4 py-3">
@@ -256,7 +294,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 
 function Pill({ children, onClick, active }: { children: ReactNode; onClick: () => void; active?: boolean }) {
   return (
-    <button type="button" onClick={onClick} className={`rounded-lg px-2.5 py-1.5 text-[12px] ${active ? 'bg-accent-soft text-accent' : 'bg-surface-2 text-muted hover:bg-hover hover:text-ink'}`}>
+    <button type="button" onClick={onClick} className={`shrink-0 rounded-lg px-2.5 py-1.5 text-[12px] whitespace-nowrap ${active ? 'bg-accent-soft text-accent' : 'bg-surface-2 text-muted hover:bg-hover hover:text-ink'}`}>
       {children}
     </button>
   );

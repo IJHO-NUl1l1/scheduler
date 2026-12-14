@@ -6,7 +6,7 @@ import { PageBody, PageHeader } from '../components/Shell';
 import { QuickAdd } from '../components/QuickAdd';
 import { ItemTree, useItemText } from '../components/ItemRow';
 import { useDrag, useIsOver, useItemDrag } from '../drag';
-import { Card, Empty, Pager, Segmented } from '../components/ui';
+import { Card, Pager, Segmented } from '../components/ui';
 import { useTheme } from '../themes';
 
 export function Calendar() {
@@ -47,13 +47,8 @@ export function Calendar() {
           {calView === 'month' ? <MonthGrid month={month} byDate={byDate} /> : <WeekColumns start={weekStart} byDate={byDate} />}
           <div className="space-y-4">
             <Card title={`Due in ${fmtMonth((calView === 'month' ? month : weekStart).slice(0, 7))}`}>
-              {monthSummary?.dueThisMonth.length ? (
-                <ItemTree items={monthSummary.dueThisMonth} rowProps={{ showDue: true, compact: true, actions: [] }} />
-              ) : (
-                <Empty>마감이 정해진 남은 할 일이 없어요.</Empty>
-              )}
+              {monthSummary?.dueThisMonth.length ? <ItemTree items={monthSummary.dueThisMonth} rowProps={{ showDue: true, compact: true, actions: [] }} /> : null}
             </Card>
-            <p className="px-1 text-[11px] leading-relaxed text-faint">항목을 다른 날짜로 끌어서 옮길 수 있어요. 날짜를 누르면 그날을 열고, 칸의 + 로 바로 추가해요.</p>
           </div>
         </div>
       </PageBody>

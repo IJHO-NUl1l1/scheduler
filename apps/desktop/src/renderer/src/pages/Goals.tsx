@@ -6,7 +6,7 @@ import { PageBody, PageHeader } from '../components/Shell';
 import { ItemTree } from '../components/ItemRow';
 import { GoalGauge } from '../components/GoalGauge';
 import { RollNumber, useTween } from '../components/Motion';
-import { Empty, Icon, Pager } from '../components/ui';
+import { Icon, Pager } from '../components/ui';
 import { useTheme } from '../themes';
 
 /**
@@ -70,11 +70,17 @@ function GoalCard({ title, kicker, period, goals, placeholder }: { title: string
           <h2 className="text-[22px] leading-tight font-semibold tracking-tight">{title}</h2>
           <span className="tabular ml-auto text-[13px] text-muted">{total ? done >= total ? 'All done' : <><RollNumber value={done} /> / <RollNumber value={total} /></> : ''}</span>
         </div>
-        <div className="mt-3">
-          <GoalGauge value={goals?.ratio ?? 0} empty={!total} height={8} />
-        </div>
+        {total > 0 && (
+          <div className="mt-3">
+            <GoalGauge value={goals?.ratio ?? 0} height={8} />
+          </div>
+        )}
       </header>
-      <div className="border-t border-line/50 px-3 py-1">{goals?.goals.length ? <ItemTree items={goals.goals} rowProps={{ showDue: false, actions: ['delete'] }} /> : <Empty>3~5개 정도가 적당해요.</Empty>}</div>
+      {goals?.goals.length ? (
+        <div className="border-t border-line/50 px-3 py-1">
+          <ItemTree items={goals.goals} rowProps={{ showDue: false, actions: ['delete'] }} />
+        </div>
+      ) : null}
       <div className="flex items-center gap-2 border-t border-line/50 px-5 py-2.5">
         <Icon name="plus" size={14} className="text-faint" />
         <input

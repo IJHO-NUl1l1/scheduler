@@ -3,6 +3,7 @@ import { generateId } from '../ids.js';
 import type { Item, ParsedLine } from '../model.js';
 import { ITEM_SECTIONS, MEMO_SECTION, getHeadline, parseDocument, type ParsedDocument, type Section } from '../parse/document.js';
 import { formatLine, parseLine } from '../parse/line.js';
+import { memoLength, memoLines, normalizeMemo } from '../memo.js';
 import { INBOX_FILE, dailyPath, monthlyPath, yearlyPath } from '../vault.js';
 import { ensureSection, replaceLines, setFrontmatterField } from '../write/edit.js';
 import { sameValue, type ItemData, type NoteData, type Scope } from './merge.js';
@@ -89,7 +90,7 @@ export function readItems(doc: ParsedDocument, keys: ReadonlyMap<string, string>
   const place = docScope(doc);
   if (!place) return [];
   const rows = doc.items.filter(isSynced).map(
-    (i): ItemData => ({ id: i.id, ...lineData(i), ...place, section: i.section, parent_id: parentOf(doc, i)?.id ?? null, sort_key: '' }),
+    (i): ItemData => ({ id: i.id, ...lineData(i), ...place, section: i.section, parent_id: parentOf(doc, i)?.id ?? null, sort_key: '', memo: i.memo ?? null }),
   );
   for (const group of groupBy(rows, (r) => `${r.section}\n${r.parent_id ?? ''}`).values()) {
     const sorted = sortKeys(group.map((r) => validKey(keys.get(r.id))));
@@ -198,7 +199,9 @@ function writeSection(doc: ParsedDocument, title: string, rows: ItemData[], note
     const i = old.get(n.row.id)?.item;
     return !!i && Object.entries(lineData(i)).every(([k, v]) => v === (n.row[k as keyof ItemData] ?? null));
   };
-  if (nodes.length === items.length && nodes.every((n, k) => n.row.id === items[k]!.id && n.parent === old.get(n.row.id)!.parent && sameLine(n))) {
+  // 메모 열이 없는 행(예전 앱이 올린 것)은 파일의 메모를 그대로 둔다
+  const sameMemo = (n: Node) => n.row.memo === undefined || (old.get(n.row.id)?.item.memo ?? null) === normalizeMemo(n.row.memo);
+  if (nodes.length === items.length && nodes.every((n, k) => n.row.id === items[k]!.id && n.parent === old.get(n.row.id)!.parent && sameLine(n) && sameMemo(n))) {
     return null;
   }
   if (!doc.sections.some((s) => s.title === title)) {
@@ -242,7 +245,12 @@ function writeSection(doc: ParsedDocument, title: string, rows: ItemData[], note
     const item = old.get(n.row.id)?.item;
     out.push(sameLine(n) ? indent + item!.raw.slice(item!.indent.length) : formatLine(toLine(n.row, indent, item?.bullet)));
     const tail = tails.get(n.row.id);
-    if (tail) out.push(...tail.map((l) => (isDeeper(l, item!.indent) ? indent + l.slice(item!.indent.length) : l)));
+    if (tail) {
+      // 메모가 바뀌었으면 메모 줄만 바꾸고, 뒤의 나머지 줄은 그대로
+      const own = sameMemo(n) ? 0 : memoLength(tail, 0, item!.indent);
+      if (!sameMemo(n)) out.push(...memoLines(n.row.memo, indent));
+      out.push(...tail.slice(own).map((l) => (isDeeper(l, item!.indent) ? indent + l.slice(item!.indent.length) : l)));
+    } else if (n.row.memo !== undefined) out.push(...memoLines(n.row.memo, indent));
     else out.push(...(notes.get(n.row.id) ?? []).map((l) => indent + l));
   }
 

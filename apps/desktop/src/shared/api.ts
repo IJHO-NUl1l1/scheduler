@@ -71,8 +71,6 @@ export interface Prefs {
   weatherCity: string;
   dayStart: string;
   dayEnd: string;
-  /** 로드맵 자동 꺼내기: 하루 최대 개수 (0 = 끔, 99 = 제한 없음) */
-  autoPullCap: number;
   /** 할 일 줄의 카테고리 색: 막대만 / 옅게 / 진하게 */
   catTint: CatTint;
 }
@@ -119,7 +117,8 @@ export interface Ops {
   addGoal: [period: string, text: string];
   update: [ref: string, patch: UpdateTaskPatch];
   setTime: [ref: string, start?: string, end?: string];
-  setKind: [ref: string, kind: 'task' | 'event' | 'allday'];
+  setKind: [ref: string, kind: 'task' | 'event' | 'allday', at?: { start: string; end?: string }];
+  setMemo: [ref: string, memo: string | null];
   complete: [ref: string, done: boolean];
   move: [ref: string, toDate: string | null];
   /** 같은 날 안 순서 바꾸기: target 앞/뒤로 (하위까지 블록째) */

@@ -1,4 +1,4 @@
-import type { Item, Priority } from './model.js';
+import type { Item } from './model.js';
 import { addDays, minutesOf, periodProgress, toDateString, toMonthString, toTimeString, daysInMonth } from './dates.js';
 import { GOAL_SECTION, MEMO_SECTION, getHeadline, type ParsedDocument } from './parse/document.js';
 import {
@@ -115,7 +115,6 @@ export interface TaskFilter {
   status?: 'open' | 'done' | 'all';
   dueBefore?: string;
   dueAfter?: string;
-  priority?: Priority;
   /** Daily 파일 날짜 범위 */
   from?: string;
   to?: string;
@@ -133,7 +132,6 @@ export async function searchTasks(vault: Vault, f: TaskFilter = {}): Promise<Ite
     .filter((i) => !q || i.text.toLowerCase().includes(q))
     .filter((i) => !f.dueBefore || (i.due !== undefined && i.due <= f.dueBefore))
     .filter((i) => !f.dueAfter || (i.due !== undefined && i.due >= f.dueAfter))
-    .filter((i) => !f.priority || i.priority === f.priority)
     .filter((i) => !f.from || (i.fileDate !== undefined && i.fileDate >= f.from))
     .filter((i) => !f.to || (i.fileDate !== undefined && i.fileDate <= f.to))
     .filter((i) => !f.tag || i.tags.includes(f.tag.replace(/^#/, '')));

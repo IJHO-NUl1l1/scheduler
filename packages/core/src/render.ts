@@ -1,7 +1,7 @@
 import { holidaysOn } from './holidays.js';
 import type { DayView, GoalProgress, Item, MonthSummary, NowView, TimeStatus, TodayView } from './index.js';
 import type { RoadmapHeadingView, RoadmapView } from './roadmap.js';
-import { formatCadence, type HeadingMeta } from './roadmap-format.js';
+import type { HeadingMeta } from './roadmap-format.js';
 
 /** Claude가 읽기 좋은 텍스트로 바꾼다. 항목마다 ref를 붙여서 바로 수정 도구에 쓸 수 있게 한다. */
 
@@ -12,18 +12,17 @@ const STATUS_LABEL: Partial<Record<TimeStatus, string>> = {
   ended: '끝남',
 };
 
-const PRIORITY_LABEL = { highest: '최상', high: '높음', medium: '중간', low: '낮음', lowest: '최하' } as const;
-
 export function renderItem(i: Item, opts: { status?: TimeStatus; showFile?: boolean; indent?: string } = {}): string {
   const box = i.kind === 'task' ? (i.done ? '[x] ' : '[ ] ') : '';
   const time = i.kind === 'allday' ? '종일 ' : i.time ? `${i.time.start}${i.time.end ? `-${i.time.end}` : ''} ` : '';
   const kind = i.kind === 'event' || i.kind === 'allday' ? '(일정) ' : i.kind === 'note' ? '(메모) ' : '';
   const meta: string[] = [];
-  if (i.priority) meta.push(`우선순위 ${PRIORITY_LABEL[i.priority]}`);
   if (i.due) meta.push(`마감 ${i.due}`);
   if (i.scheduled) meta.push(`예정 ${i.scheduled}`);
   if (i.doneDate) meta.push(`완료 ${i.doneDate}`);
   if (i.recurrence) meta.push(`반복 ${i.recurrence}`);
+  // 메모는 앞부분만 (전부는 토큰이 많이 든다)
+  if (i.memo) meta.push(`메모 "${i.memo.replace(/\n/g, ' / ').slice(0, 80)}${i.memo.length > 80 ? '…' : ''}"`);
   if (opts.status && STATUS_LABEL[opts.status]) meta.push(STATUS_LABEL[opts.status] ?? '');
   if (opts.showFile) meta.push(i.fileDate ?? i.file.replace(/\.md$/, ''));
   meta.push(`ref: ${i.ref}`);
@@ -120,7 +119,6 @@ export function renderNow(n: NowView): string {
 function renderMetaLine(m: HeadingMeta): string {
   const parts: string[] = [];
   if (m.source) parts.push(`출처 ${m.source}`);
-  if (m.cadence) parts.push(`꺼내기 ${formatCadence(m.cadence)}`);
   if (m.template?.length) parts.push(`하위 템플릿 ${m.template.join(', ')}`);
   if (m.goal) parts.push(`목표 ${m.goal}`);
   return parts.length ? ` [${parts.join(' · ')}]` : '';
@@ -128,7 +126,7 @@ function renderMetaLine(m: HeadingMeta): string {
 
 /**
  * 로드맵을 Claude용 텍스트로. section이 있으면 그 섹션만, openOnly면 완료한 항목은 개수만.
- * 제목 줄: 이름, 태그(상속 반영), 목표 시기, 보류, 진행, 설정.
+ * 제목 줄: 이름, 태그(상속 반영), 목표 시기, 진행, 설정.
  */
 export function renderRoadmap(r: RoadmapView, opts: { section?: string; openOnly?: boolean } = {}): string {
   const out: string[] = [];
@@ -150,7 +148,7 @@ export function renderRoadmap(r: RoadmapView, opts: { section?: string; openOnly
     const heading = (h: RoadmapHeadingView, depth: number) => {
       const pad = '  '.repeat(depth);
       const tag = h.tag ? ` #${h.tag}${h.tags.length ? '' : '(상속)'}` : '';
-      out.push(`${pad}${'#'.repeat(h.level)} ${h.name}${tag}${h.target ? ` 목표시기 ${h.target}` : ''}${h.paused ? ' (보류)' : ''} ${h.done}/${h.total}${renderMetaLine(h.meta)}`);
+      out.push(`${pad}${'#'.repeat(h.level)} ${h.name}${tag}${h.target ? ` 목표시기 ${h.target}` : ''} ${h.done}/${h.total}${renderMetaLine(h.meta)}`);
       out.push(...items(h.items, `${pad}  `));
       for (const c of h.children) heading(c, depth + 1);
     };

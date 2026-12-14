@@ -1,4 +1,4 @@
-import type { Item, Priority } from './model.js';
+import type { Item } from './model.js';
 import { minutesOf, parseDate, timeOfMinutes } from './dates.js';
 
 /**
@@ -74,9 +74,6 @@ const STATUS_RANK: Record<TimeStatus, number> = {
   done: 8,
 };
 
-const PRIORITY_RANK: Record<Priority, number> = { highest: 0, high: 1, medium: 2, low: 4, lowest: 5 };
-const priorityRank = (p?: Priority) => (p ? PRIORITY_RANK[p] : 3);
-
 /** 전체 목록 기본 정렬 (docs/today.md 2장) */
 export function compareForToday(a: WithStatus, b: WithStatus): number {
   const r = STATUS_RANK[a.status] - STATUS_RANK[b.status];
@@ -85,8 +82,6 @@ export function compareForToday(a: WithStatus, b: WithStatus): number {
   const sb = startMinutes(b.item);
   if (sa !== undefined && sb !== undefined && sa !== sb) return sa - sb;
   if (a.status === 'open') {
-    const p = priorityRank(a.item.priority) - priorityRank(b.item.priority);
-    if (p) return p;
     const da = a.item.due ?? '9999';
     const db = b.item.due ?? '9999';
     if (da !== db) return da < db ? -1 : 1;

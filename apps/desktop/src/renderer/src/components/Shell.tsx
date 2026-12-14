@@ -10,6 +10,7 @@ import { Icon, type IconName } from './ui';
 import { QuickAdd } from './QuickAdd';
 import { TimeField } from './TimeField';
 import { RollNumber } from './Motion';
+import { Bauble } from './Ornament';
 
 const NAV: { tab: Tab; label: string; icon: IconName }[] = [
   { tab: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
@@ -152,7 +153,10 @@ export function SettingsDialog() {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim" onClick={() => setSettingsOpen(false)}>
       <div className="settings-panel relative w-[440px] overflow-hidden rounded-2xl border shadow-2xl shadow-black/60" onClick={(e) => e.stopPropagation()}>
         <header className="settings-head relative flex items-center px-5 py-3.5">
-          <h2 className="settings-title text-[14px] font-semibold">Settings</h2>
+          <h2 className="settings-title flex items-center gap-2 text-[14px] font-semibold">
+            {prefs?.theme === 'christmas' && <Bauble size={26} className="-my-2" />}
+            Settings
+          </h2>
           <span className="ml-2 text-[11px] text-faint">v{app?.version}</span>
           <button type="button" onClick={() => setSettingsOpen(false)} className="ml-auto text-faint hover:text-ink" aria-label="닫기">
             <Icon name="close" size={15} />
@@ -240,34 +244,7 @@ export function SettingsDialog() {
             <p className="mt-1 text-[11px] text-faint">날씨는 Open-Meteo에서 받아와요. 보내는 정보는 지역 좌표뿐이에요.</p>
           </SettingRow>
           <SettingRow label="Working hours">
-            <div className="flex items-center gap-2">
-              <TimeField label="Day starts" value={prefs.dayStart} onChange={(v) => void setPrefs({ dayStart: v })} />
-              <span className="text-faint">–</span>
-              <TimeField label="Day ends" value={prefs.dayEnd} onChange={(v) => void setPrefs({ dayEnd: v })} />
-            </div>
-          </SettingRow>
-          <SettingRow label="Roadmap auto schedule">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {([
-                [0, 'Off'],
-                [1, '1'],
-                [2, '2'],
-                [3, '3'],
-                [5, '5'],
-                [99, 'No limit'],
-              ] as const).map(([n, l]) => (
-                <button
-                  key={n}
-                  type="button"
-                  onClick={() => void setPrefs({ autoPullCap: n })}
-                  data-on={prefs.autoPullCap === n ? '' : undefined}
-                  className="settings-opt rounded-lg border px-2.5 py-1 text-[12px]"
-                >
-                  {l}
-                </button>
-              ))}
-            </div>
-            <p className="mt-1 text-[11px] text-faint">제목에 꺼내기 규칙(예: 1/day 평일)이 있으면 하루 처음 열 때 그날 할 일로 꺼내요. 하루 최대 개수예요.</p>
+            <WorkingHours start={prefs.dayStart} end={prefs.dayEnd} onChange={(p) => void setPrefs(p)} />
           </SettingRow>
           <SettingRow label="Category color">
             <div className="flex items-center gap-1.5">
@@ -545,5 +522,26 @@ export function Toasts() {
         </div>
       ))}
     </div>
+  );
+}
+
+/** 하루 시작·끝 (00:00 ~ 24:00, 분 단위). 끝이 시작보다 늦어야 저장한다 */
+function WorkingHours({ start, end, onChange }: { start: string; end: string; onChange: (p: { dayStart?: string; dayEnd?: string }) => void }) {
+  const [warn, setWarn] = useState(false);
+  const min = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const set = (s: string, e: string) => {
+    if (min(e) <= min(s)) return setWarn(true);
+    setWarn(false);
+    onChange({ ...(s !== start ? { dayStart: s } : {}), ...(e !== end ? { dayEnd: e } : {}) });
+  };
+  return (
+    <>
+      <div className="flex items-center gap-2">
+        <TimeField label="Day starts" value={start} onChange={(v) => set(v, end)} />
+        <span className="text-faint">–</span>
+        <TimeField label="Day ends" max24 value={end} onChange={(v) => set(start, v)} />
+      </div>
+      {warn && <p className="mt-1 text-[11px] text-warn">끝이 시작보다 늦어야 해요</p>}
+    </>
   );
 }

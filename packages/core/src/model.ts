@@ -55,6 +55,8 @@ export interface Item extends ParsedLine {
   fileDate?: string;
   /** Roadmap 파일이면 가장 가까운 위 제목(`##`·`###`) 줄 번호 */
   headingLine?: number;
+  /** 항목 바로 아래 들여쓴 메모 (memo.ts) */
+  memo?: string;
 }
 
 export type NoteType = 'daily' | 'monthly' | 'yearly' | 'inbox' | 'roadmap' | 'everyday' | 'categories' | 'other';
